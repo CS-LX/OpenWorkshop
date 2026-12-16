@@ -58,6 +58,13 @@ public sealed class WorkshopBlock : Block {
         TerrainRaycastResult raycast) {
         Vector3 view = miner.ComponentCreature.ComponentCreatureModel.EyeRotation.GetForwardVector();
         int face = Math.Abs(view.X) > Math.Abs(view.Z) ? view.X > 0 ? 1 : 3 : view.Z > 0 ? 0 : 2;
+        // A shaft placed against a machine points away from that mounting face, even
+        // when the player is standing to the side. Floor placement follows the view.
+        if (Kind(value) == Part.Shaft && raycast.CellFace.Face < 4) {
+            Point3 p = raycast.CellFace.Point;
+            int mount = terrain.Terrain.GetCellValue(p.X, p.Y, p.Z);
+            if (Terrain.ExtractContents(mount) == Index) face = raycast.CellFace.Face;
+        }
         return new BlockPlacementData { Value = Make(Kind(value), face), CellFace = raycast.CellFace };
     }
 

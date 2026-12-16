@@ -9,7 +9,7 @@ internal static class WorkshopState {
         ValuesDictionary records = new();
         int count = 0;
         foreach (Station s in stations) {
-            if (!s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
+            if (s.Kind != Part.Shaft && !s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
                 s.Ratio == Ratio.Direct && s.Winding == 0 && s.Speed == 0 && s.Turns == 0) continue;
             ValuesDictionary data = new();
             data.SetValue("Point", s.Position);
@@ -17,6 +17,13 @@ internal static class WorkshopState {
             data.SetValue("Face", s.Face);
             data.SetValue("Turns", s.Turns);
             data.SetValue("Speed", s.Speed);
+            if (s.Kind == Part.Shaft) {
+                data.SetValue("Coupling", (int)s.Coupling);
+                if (s.Coupling == Coupling.Neutral) {
+                    data.SetValue("FreePhase", s.FreePhase);
+                    data.SetValue("Resume", (int)s.ResumeCoupling);
+                }
+            }
             if (s.Kind == Part.Drive) {
                 data.SetValue("Wind", s.Winding);
                 data.SetValue("Open", s.Disengaged);
@@ -49,7 +56,12 @@ internal static class WorkshopState {
             if (!Enum.IsDefined((Part)type)) continue;
             var s = new Station(data.GetValue<Point3>("Point"), (Part)type, data.GetValue("Face", 0)) {
                 Turns = data.GetValue("Turns", 0f),
-                Speed = Math.Clamp(data.GetValue("Speed", 0f), 0, 3),
+                Speed = Math.Clamp(data.GetValue("Speed", 0f), 0, DriveTrain.MaxSpeed),
+                Coupling = (Part)type == Part.Shaft
+                    ? (Coupling)Math.Clamp(data.GetValue("Coupling", (int)Coupling.Distributor), 0, (int)Coupling.Neutral)
+                    : Coupling.Straight,
+                FreePhase = data.GetValue("FreePhase", 0f),
+                ResumeCoupling = (Coupling)Math.Clamp(data.GetValue("Resume", 0), 0, (int)Coupling.Distributor),
                 Winding = Math.Clamp(data.GetValue("Wind", 0f), 0, 18),
                 Disengaged = data.GetValue("Open", false),
                 Ratio = (Ratio)Math.Clamp(data.GetValue("Gear", 0), 0, 2),

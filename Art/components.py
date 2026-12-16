@@ -4,16 +4,16 @@ def foundation():
           [(0,.954),(.041,1),(.092,1),(.114,.936),(.197,.936),(.218,.90)],
           ['iron','edge','metal','apron','edge'],('iron','satin'))
 
-def table(belt=False,die=False):
+def table(belt=False,die=False,web=False):
     # Press-braked side members, closed cross section with turned-up edges and a return flange.
     for sign in (-1,1):
         profile=[(.336,.0),(.489,.0),(.489,.045),(.447,.064),(.447,.254),(.493,.282),
                  (.493,.432),(.473,.453),(.348,.453),(.331,.431),(.331,.313),(.363,.29),
                  (.397,.29),(.397,.058),(.336,.047)]
-        press('Folded side rail',(0,0,0),'Z',[(x*sign,y) for x,y in profile],.999,
+        press('Folded side rail',(0,0,0),'Z',[(x*sign,y) for x,y in profile],1 if web else .999,
               {'*':'zinc',0:'iron',2:'edge',3:'sill',5:'rail',6:'edge',7:'direction',9:'groove',12:'iron'},
               ('steel','steel'))
-        for z in ((-.392,.392) if belt or die else (-.39,-.195,0,.195,.39)):
+        for z in (() if web else (-.392,.392) if belt or die else (-.39,-.195,0,.195,.39)):
             lathe('Roller journal',(sign*.495,.376,z),'X',[(-.005,.025),(.005,.025)],'dark',('bolt','bolt'),8)
     for z in (-.348,.348):
         press('Box stretcher',(0,.16,z),'X',chamfer(.118,.15,.023),.814,'iron')
@@ -52,10 +52,22 @@ for z in (-.233,.233):
     press('Split bearing saddle',(0,0,z),'Z',profile,.157,'enamel',('cast','cast'))
     lathe('Bearing race',(0,.345,z),'Z',[(-.094,.128),(-.083,.153),(.083,.153),(.094,.128)],
           ['steel','iron','steel'],('groove','groove'))
-start('Hub')
-lathe('Jaw coupling',(0,0,0),'Z',[(-.375,.098),(-.139,.098),(-.139,.133),(-.124,.157),(-.026,.157),
-      (-.026,.14),(.026,.14),(.026,.157),(.124,.157),(.139,.133),(.139,.098),(.375,.098)],
-      ['machined','metal','edge','key','iron','rubber','iron','key','edge','metal','machined'])
+# Fixed output indicator on the forward bearing cap. Each jaw is machined separately.
+press('Outlet index',(0,.511,.233),'Y',chamfer(.159,.149,.014),.01,'iron',('iron','headmark'))
+start('Jaw')
+lathe('Keyed half coupling',(0,0,0),'Z',[(-.386,.088),(-.372,.098),(-.139,.098),
+      (-.139,.134),(-.123,.154),(-.048,.154),(-.034,.139),(-.034,.083),(-.022,.083)],
+      ['steel','machined','metal','edge','witness','iron','cast','steel'],('bolt','steel'),16)
+start('Spider')
+lathe('Elastomer insert',(0,0,0),'Z',[(-.034,.13),(-.021,.142),(.021,.142),(.034,.13)],
+      ['iron','rubber','iron'],('dark','dark'),16)
+start('Planetary')
+# Narrow, fixed ratio carrier. Its flared end identifies the slower shaft.
+lathe('Stepped ratio carrier',(0,0,0),'Z',[(-.041,.149),(-.035,.173),(-.014,.173),
+      (-.006,.193),(.029,.193),(.041,.177)],['steel','iron','edge','zinc','steel'],('cast','cast'),16)
+start('Manifold')
+sweep('Bevel take-off housing',(0,0,0),'Z',chamfer(.389,.372,.062),
+      [(-.056,.88),(-.042,1),(.042,1),(.056,.88)],['edge','cast','steel'],('cast','cast'))
 start('Axle')
 lathe('Splined stub',(0,0,0),'Z',[(.161,.079),(.417,.079),(.427,.101),(.467,.101),(.479,.08),(.5,.08)],
       ['machined','steel','key','metal','machined'],sides=10)
@@ -94,9 +106,45 @@ start('Pinch')
 lathe('Rubber nip wheel',(0,0,0),'Y',[(-.092,.086),(-.08,.098),(.068,.098),(.079,.087),
       (.079,.055),(.092,.055),(.092,.03),(.105,.03)],['dark','knurl','rubber','steel','iron','steel','dark'],('iron','bolt'))
 start('Belt')
-table(belt=True)
-for z in (-.41,.41):
-    lathe('Tension drum',(0,.384,z),'X',[(-.351,.062),(.351,.062)],'steel',('bolt','bolt'))
+table(belt=True,web=True)
+
+# An open-ended web is manufactured as a return bend or a straight half-span.
+# Each segment has a closed cross-section, identical mating coordinates and true strip UVs.
+radius=.078
+pulley=.5-6*radius*math.sin(pi/12)
+# One revolution of the drive shaft pulls two blocks of web. Use a 5:1 take-up
+# pulley and match its 12 contact chords exactly to the inside of the web.
+pitch_radius=2/(5*24*math.sin(pi/12))
+start('Tensioner')
+lathe('Take-up pulley',(0,0,0),'X',[(-.5,.027),(-.348,.027),(-.348,pitch_radius),
+      (.348,pitch_radius),(.348,.027),(.5,.027)],['steel','iron','roller','iron','steel'],('bolt','bolt'),12)
+def web_segment(bend):
+    start('GreenNose' if bend else 'GreenReach')
+    def profile(r):
+        if not bend: return [(0,r),(.5,r)]
+        return [(0,r)]+[(pulley+r*math.sin(i*pi/6), r*math.cos(i*pi/6)) for i in range(7)]+[(0,-r)]
+    points=[(x,y,z) for x,r in ((-.325,radius),(.325,radius),(.325,pitch_radius),(-.325,pitch_radius))
+            for z,y in profile(r)]
+    n=len(profile(radius))
+    faces=[]
+    for k,material in enumerate(('pvc','groove','rubber','groove')):
+        chart=Chart(material)
+        offset=0
+        for j in range(n-1):
+            t=(k+1)%4
+            ids=[k*n+j,k*n+j+1,t*n+j+1,t*n+j]
+            if k in (0,2):
+                u=offset+math.dist(points[ids[0]],points[ids[1]])
+                uv=[(offset,0),(u,0),(u,.65),(offset,.65)]
+                offset=u
+            else: uv=[(points[i][2],points[i][1]) for i in ids]
+            faces.append((ids,chart,uv))
+    for j in (0,n-1):
+        ids=[j+k*n for k in range(4)]
+        faces.append((ids,Chart('rubber'),project([vec(points[i]) for i in ids])))
+    part('PVC return bend' if bend else 'PVC straight span',points,faces)
+web_segment(True)
+web_segment(False)
 
 def belt_shell(name,finish):
     # 136 pixels per full revolution. One continuous strip around the drive and tail drums.
@@ -127,7 +175,6 @@ def belt_shell(name,finish):
                 uv=[(points[i][2],points[i][1]) for i in ids]
             faces.append((ids,chart,uv))
     part('Spliced conveyor web',points,faces)
-belt_shell('GreenBelt','pvc')
 belt_shell('RubberBelt','mat')
 start('Junction')
 table()

@@ -24,10 +24,16 @@
 ## 网格、UV 与动画
 
 1. [components.py](components.py) 按制造结构写截面。承力壳体放样，侧轨沿折弯截面挤出，手轮使用闭合轮缘与一体辐条，辊筒和轴肩沿车削轮廓旋转。齿砧从单条齿形截面生成。独立运动或独立装配的件保留各自网格。
-2. [build.py](build.py) 焊接相邻环的公共顶点，检查每条边的两个相邻面及方向，拒绝零面积和无体积的网格。平面保留实长，圆筒沿弦长展开，锥形过渡按斜高展开成环形扇区。两条皮带都有上行面、回程和包角，完整一圈 136 个纹素。
+2. [build.py](build.py) 焊接相邻环的公共顶点，检查每条边的两个相邻面及方向，拒绝零面积和无体积的网格。平面保留实长，圆筒沿弦长展开，锥形过渡按斜高展开成环形扇区。取料台的独立黑带每圈 136 个纹素。绿带使用折返段和直段两种闭合网格，按 128 纹素重复。每加一格，同时延长上行面和回程面，各增加 64 纹素。
 3. [surfaces.py](surfaces.py) 排列独立 UV 岛，保留边距。按真实纹素大小画槽口、检修盖、毛面、拉丝、细小磨损及标识。每个运动组件单独做局部遮蔽采样，避免把压头的影子烘进需要移动的工件。带面沿传送方向额外保留一份重复纹理供运行时无缝移动。
 4. [export.py](export.py) 逐边比较 UV 长度和真实长度，误差超过 0.1% 就停止导出。报告记录 Blender 网格展开后的最大相对误差。游戏格式再把顶点量化到万分之一格、UV 量化到 16 位。非凸轮廓在导出时用 Blender 的三角剖分，源网格保留四边面和轮廓端盖。
 5. [游戏渲染](../WorkshopRenderer.cs) 从模拟状态读取相位、滑块行程、转盘角度和工件位置。Blender 文件的 61 帧演示可用于检查三种装配。实际游戏的速度和行程随驱动、负载和工件改变。
+
+## 连续带与分体轴
+
+- 绿带的两种网格共享织纹与接头标记。相邻直段对齐到同一世界坐标，下面的回程带反向运动。支架保留每格的方向提示，只有起点和终点装回转滚筒。滚筒的接触半径按十二边形弦长计算，每送出两格材料转五圈。
+- 联轴座的轴爪、弹性嵌件、变速套和分动壳独立装配。粗黄线跟随各自的转角。离合断开时两侧轴爪分离，白色轴承座保持静止。变速套宽的一端靠近较慢的轴爪。
+- [传动演示](Linkage.mp4) 由宿主渲染器拍摄。切到轴侧时注意第二根轴的缝隙和指示灯。下游滑停后，第一根轴的黄线仍在转动。
 
 ## 重建
 
@@ -41,5 +47,6 @@ blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/bui
 
 ```powershell
 python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py
+ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Linkage/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Linkage.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Workshop.mp4
 ```

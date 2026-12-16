@@ -14,6 +14,7 @@ using SCIENEW.RecipaediaEX.Recipes;
 using SCIENEW.VoltNet;
 
 string root = args[0], package = args[1], output = args[2];
+bool linked = args.Length > 3 && args[3] == "shaft";
 bool done = false;
 Window.Frame += () => {
     if (done) return;
@@ -140,12 +141,54 @@ void References() {
     Console.WriteLine("PASS rendered 8 Survivalcraft, 12 IE2 and 9 workshop references");
 }
 
+// Inspect the packaged vertices after the same pose and UV operations used by the game.
+// Each of the three joins must pair both edges of the top web and of the return web.
+void VerifyWeb(WorkshopLine line) {
+    Dictionary<(int Z, int X, int Y), (float U, float V)> edges = [];
+    List<Pose> poses = [];
+    int pairs = 0, bends = 0, pulleys = 0;
+    foreach (Station belt in line.Stations.Where(s => s.Kind == Part.Belt)) {
+        Motion.PoseParts(belt,line,poses);
+        foreach (Pose pose in poses) {
+            if (pose.Name == "GreenNose") bends++;
+            if (pose.Name == "Tensioner") pulleys++;
+            if (pose.Name != "GreenReach") continue;
+            var mesh = WorkshopMeshes.Lit(pose.Name,pose.Matrix,pose.SurfacePhase);
+            for (int i = 0; i < 4; i++) {
+                var v = mesh.Vertices.Array[i];
+                Vector3 p = Vector3.Transform(v.Position,pose.Matrix);
+                if (Math.Abs(Math.Abs(p.Z)-.5f) > .0001f) continue;
+                var key = (belt.Position.Z + (p.Z > 0 ? 1 : 0), (int)MathF.Round(p.X*10000), (int)MathF.Round(p.Y*10000));
+                float u = v.TextureCoordinates.X * WorkshopMeshes.Skin.Width;
+                float vCoord = v.TextureCoordinates.Y * WorkshopMeshes.Skin.Height;
+                if (edges.Remove(key,out var other)) {
+                    float delta = Math.Abs(other.U-u);
+                    if (Math.Min(delta, Math.Abs(delta-128)) > .03f || Math.Abs(other.V-vCoord) > .03f)
+                        throw new Exception($"Web coordinates disagree at {key}: {delta} texels");
+                    pairs++;
+                } else edges[key] = (u,vCoord);
+            }
+        }
+    }
+    if (pairs != 12 || edges.Count != 0 || bends != 2 || pulleys != 2)
+        throw new Exception($"Open conveyor seam: {pairs} pairs, {edges.Count} unpaired corners, {bends} bends and {pulleys} pulleys");
+}
+
 void Render(WorkshopBlock block, int stock) {
-    var world = new Demo(stock);
+    var world = new Demo(stock, linked);
     var line = new WorkshopLine(world);
     void Add(Part kind, int x, int z, int face = 0) => line.Add(new Station(new Point3(8+x, 8, 8+z), kind, face));
-    Add(Part.Drive, -2, -1, 1);
-    Add(Part.Shaft, -2, 0);
+    if (linked) {
+        Add(Part.Drive, -4, 0, 2);
+        Add(Part.Shaft, -3, 0, 1);
+        Add(Part.Shaft, -2, 0, 1);
+        line.SetCoupling(line.At(new(5,8,8))!, Coupling.Reduce);
+    }
+    else {
+        Add(Part.Drive, -2, -1, 1);
+        Add(Part.Shaft, -2, 0);
+        line.SetCoupling(line.At(new(6,8,8))!, Coupling.Distributor);
+    }
     Add(Part.Ram, -1, 0, 1);
     Add(Part.Platen, 0, 0);
     Add(Part.Feeder, 0, -1);
@@ -154,6 +197,7 @@ void Render(WorkshopBlock block, int stock) {
     line.At(new(8,8,9))!.Sample = ItemsBlockManager.GetItemID("CopperPlate");
     Add(Part.Roller, -1, 1, 3);
     Add(Part.Belt, 0, 2);
+    if (linked) for (int i = 3; i <= 5; i++) Add(Part.Belt, 0, i);
     using var terrain = new Terrain();
     terrain.AllocateChunk(0, 0).State = TerrainChunkState.Valid;
     var subsystem = new SubsystemTerrain { Terrain = terrain };
@@ -180,14 +224,32 @@ void Render(WorkshopBlock block, int stock) {
     var batch = new PrimitivesRenderer3D();
     var env = new DrawBlockEnvironmentData { Light = 15, Humidity = 8, Temperature = 12 };
     Vector3 center = new(7.6f,8.44f,9f), eye = new(8,6.5f,2.7f);
-    Matrix camera = Matrix.CreateLookAt(center + eye, center, Vector3.UnitY) * Matrix.CreateOrthographic(7.58f, 7.58f*h/w, -20, 20);
+    if (linked) { center = new(7.35f, 8.35f, 10.28f); eye = new(-7.4f, 8.5f, 4.2f); }
+    float width = linked ? 10.65f : 7.58f;
+    Matrix camera = Matrix.CreateLookAt(center + eye, center, Vector3.UnitY) * Matrix.CreateOrthographic(width, width*h/w, -20, 20);
     env.BillboardDirection = -Vector3.Normalize(eye);
     var poses = new List<Pose>();
     for (int t = 0; t < 150; t++) line.Advance(WorkshopLine.Step);
     Vector3[] viewpoints = [new(9.8f, 8 + 1.77f*.875f, 10.42f), new(11.4f, 8 + 1.77f*.875f, 12.26f),
         new(9.16f, 8 + 1.77f*.875f, 9.26f), new(11.18f,8+1.77f*.875f,9f)];
+    if (linked) {
+        viewpoints = [new(6.53f, 9.64f, 12.72f), new(6.05f, 9.72f, 6.93f),
+            new(6.35f, 9.65f, 12.72f),new(10.8f,10.18f,10.16f)];
+        // Start filming as soon as the press delivers the first steel plate to the long web.
+        int ticks = 0;
+        while (!line.At(new(8,8,10))!.Busy && ticks++ < 1800) line.Advance(WorkshopLine.Step);
+        if (ticks >= 1800) throw new Exception("No plate entered the linked belt");
+        Console.WriteLine($"PASS first plate on the belt after {150+ticks} simulation steps");
+    }
     const int sequenceFrames = 288;
     for (int frame = 0; frame < sequenceFrames+viewpoints.Length; frame++) {
+        if (linked && frame == 37) line.ToggleClutch(line.At(new(6,8,8))!);
+        if (linked && frame == 81) {
+            if (line.At(new(8,8,11))!.Speed != 0 || line.At(new(5,8,8))!.Speed == 0)
+                throw new Exception("Clutch did not isolate the belt");
+            Console.WriteLine("PASS stopped downstream while input remained driven");
+            line.ToggleClutch(line.At(new(6,8,8))!);
+        }
         if (frame == 97) {
             // Exercise the same nested ValuesDictionary XML conversion used by a saved world.
             var data = new TemplatesDatabase.ValuesDictionary();
@@ -204,6 +266,12 @@ void Render(WorkshopBlock block, int stock) {
         }
         line.Advance(WorkshopLine.Step);
         line.Advance(WorkshopLine.Step);
+        if (linked && frame is 0 or 51 or 99 or 183 or 287) VerifyWeb(line);
+        if (frame == 99 && linked) {
+            camera = Matrix.CreateLookAt(center + eye, center, Vector3.UnitY) *
+                Matrix.CreateOrthographic(width, width*h/w, -20, 20);
+            env.BillboardDirection = -Vector3.Normalize(eye);
+        }
         Display.Clear(new Color(42, 55, 66), 1, 0);
         void DrawSceneBlock(int value, float x, float y, float z, Color tint) {
             var m = Matrix.CreateTranslation(x+.5f,y+.5f,z+.5f);
@@ -214,22 +282,32 @@ void Render(WorkshopBlock block, int stock) {
                 bool under = line.At(new(x,8,z)) != null;
                 DrawSceneBlock(Terrain.MakeBlockValue(BasaltBlock.Index),x,7,z,under ? new Color(135,135,135) : Color.White);
             }
-        if (frame >= 144) {
+        if (frame >= 144 || linked && frame >= 25 && frame < 99) {
             int view = frame < sequenceFrames ? 0 : frame-sequenceFrames;
             Vector3 aim = view == 2 ? new(8.08f,8.52f,8.48f) : center;
+            if (linked) {
+                if (frame < 99) view = 1;
+                else if (frame < 212) view = 2;
+                else if (frame < sequenceFrames) view = 0;
+                aim = view switch {
+                    1 => new(6.19f,8.45f,8.52f), 2 => new(8.48f,8.38f,11.58f),
+                    _ => new(8.28f,8.38f,10.15f)
+                };
+            }
             camera = Matrix.CreateLookAt(viewpoints[view],aim,Vector3.UnitY) *
                 Matrix.CreatePerspectiveFieldOfView(MathUtils.DegToRad(80f), (float)w/h, .1f, 2048f);
             env.BillboardDirection = Vector3.Normalize(aim-viewpoints[view]);
             for (int y = 8; y < 17; y++) for (int i = 1; i <= 16; i++) {
                 DrawSceneBlock(Terrain.MakeBlockValue(StoneBrickBlock.Index),i,y,2,Color.White);
                 DrawSceneBlock(Terrain.MakeBlockValue(StoneBrickBlock.Index),2,y,i,Color.White);
+                DrawSceneBlock(Terrain.MakeBlockValue(StoneBrickBlock.Index),15,y,i,Color.White);
                 DrawSceneBlock(Terrain.MakeBlockValue(StoneBrickBlock.Index),i,y,16,Color.White);
             }
         }
         DrawSceneBlock(Terrain.MakeBlockValue(ChestBlock.Index,0,1),8,8,6,Color.White);
-        DrawSceneBlock(Terrain.MakeBlockValue(ChestBlock.Index,0,0),8,8,11,Color.White);
+        DrawSceneBlock(Terrain.MakeBlockValue(ChestBlock.Index,0,0),8,8,linked ? 14 : 11,Color.White);
         DrawSceneBlock(Terrain.MakeBlockValue(ChestBlock.Index,0,0),6,8,9,Color.White);
-        DrawSceneBlock(DevicesBlockManager.GetDeviceValue("CreativeEngineDevice",1),6,8,6,Color.White);
+        DrawSceneBlock(DevicesBlockManager.GetDeviceValue("CreativeEngineDevice",1),linked ? 3 : 6,8,linked ? 8 : 6,Color.White);
         foreach (Station s in line.Stations) {
             Matrix origin = Matrix.CreateTranslation(new Vector3(s.Position));
             BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Body(s.Kind,s.Face), WorkshopMeshes.Skin, Color.White, 1, ref origin, env);
@@ -242,8 +320,10 @@ void Render(WorkshopBlock block, int stock) {
         RenderTarget2D.Save(target, Path.Combine(output,file+".png"), ImageFileFormat.Png, true);
     }
     Display.RenderTarget = null;
+    if (linked) Console.WriteLine("PASS four joined belt cells, two pulleys, 12 matched position/UV pairs at five instants");
+    Console.WriteLine($"Preview collection: {world.Forward} steel, {world.Branch} copper");
     if (world.Forward == 0 || world.Branch == 0) throw new Exception("Simulation did not feed both lanes");
-    for (int i=0;i<1800;i++) line.Advance(WorkshopLine.Step);
+    for (int i=0;i<3600;i++) line.Advance(WorkshopLine.Step);
     if (world.Forward != 6 || world.Branch != 6 || world.Remaining != 0 || line.Stations.Any(s => s.Busy))
         throw new Exception("Item conservation failed.");
     Console.WriteLine("PASS 288 animation frames + 4 player views; IE2 drive and three chest inventories");
@@ -256,11 +336,17 @@ sealed class Demo : ILineWorld {
     public int Forward => straight.GetSlotCount(0);
     public int Branch => side.GetSlotCount(0);
     public int Remaining => input.m_slots.Sum(s => s.Count);
-    public Demo(int stock) {
-        power.Add(new Point3(6,8,6),new ComponentCreativeEngine());
+    readonly Point3 m_end;
+    public Demo(int stock, bool linked) {
+        m_end = new Point3(8,8,linked ? 14 : 11);
+        power.Add(linked ? new Point3(3,8,8) : new Point3(6,8,6),new ComponentCreativeEngine());
         straight.m_slots.Add(new());
         side.m_slots.Add(new());
-        for (int i=0;i<12;i++) input.m_slots.Add(new() { Value = i%2 == 0 ? CopperIngotBlock.Index : stock, Count = 1 });
+        for (int i = 0; i < 12; i++) {
+            // Paired steel blanks keep both the disconnect and the subsequent long run visible.
+            bool copper = linked ? i % 4 is 0 or 3 : i % 2 == 0;
+            input.m_slots.Add(new() { Value = copper ? CopperIngotBlock.Index : stock, Count = 1 });
+        }
     }
     public bool HasMechanicalPower(Point3 p) => power.IsPowered(p,out _);
     public FormingJob? Match(Part kind,int value) => WorkshopWorld.Lookup(kind,value);
@@ -268,7 +354,7 @@ sealed class Demo : ILineWorld {
     public bool PutOne(Point3 p,int value) {
         if (value != ItemsBlockManager.GetItemID(p.X == 8 ? "SteelPlate" : "CopperPlate"))
             throw new Exception("Unprocessed or misrouted output");
-        if (p == new Point3(8,8,11)) return WorkshopWorld.Insert(straight,value);
+        if (p == m_end) return WorkshopWorld.Insert(straight,value);
         return p == new Point3(6,8,9) && WorkshopWorld.Insert(side,value);
     }
     public void Contact(Station bed,bool finished) {}

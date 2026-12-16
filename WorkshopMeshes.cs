@@ -67,7 +67,8 @@ internal static class WorkshopMeshes {
     public static BlockMesh Lit(string name, Matrix transform, float phase = 0) {
         var mesh = Parts[name];
         if (Tracks.TryGetValue(name,out var strip)) {
-            float shift = (1 - phase) * Layout.BeltLength * 64 / Skin.Width;
+            float length = name == "RubberBelt" ? Layout.FeederLength : Layout.BeltLength;
+            float shift = (1 - phase) * length * 64 / Skin.Width;
             foreach (var v in strip) mesh.Vertices.Array[v.Index].TextureCoordinates.X = v.U + shift;
         }
         foreach (var facet in Facets[name]) {
@@ -96,7 +97,7 @@ internal static class WorkshopMeshes {
             Motion.PoseParts(sample, null, parts);
             foreach (var pose in parts) {
                 BlockMesh moving = new();
-                moving.AppendBlockMesh(Lit(pose.Name, pose.Matrix));
+                moving.AppendBlockMesh(Lit(pose.Name, pose.Matrix, pose.SurfacePhase));
                 moving.TransformPositions(pose.Matrix);
                 icon.AppendBlockMesh(moving);
             }
@@ -106,7 +107,7 @@ internal static class WorkshopMeshes {
     }
 }
 
-internal readonly record struct Pose(string Name, Matrix Matrix);
+internal readonly record struct Pose(string Name, Matrix Matrix, float SurfacePhase = 0);
 internal static class Motion {
     static Matrix Move(float x, float y, float z) => Matrix.CreateTranslation(x, y, z);
     public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts) {
@@ -114,10 +115,19 @@ internal static class Motion {
         float a = s.Phase * MathF.Tau;
         switch (s.Kind) {
             case Part.Drive:
-                parts.Add(new("Wheel", Matrix.CreateRotationZ(-a) * Move(0, .49f, .302f)));
+                parts.Add(new("Wheel", Matrix.CreateRotationZ(s.Face < 2 ? -a : a) * Move(0, .49f, .302f)));
                 break;
             case Part.Shaft:
-                parts.Add(new("Hub", Matrix.CreateRotationZ(a) * Move(0, .345f, 0)));
+                float spin = s.Face < 2 ? -MathF.Tau : MathF.Tau;
+                float gap = s.Coupling == Coupling.Neutral ? .047f : 0;
+                Matrix input = Matrix.CreateRotationZ(spin * s.Phase);
+                Matrix output = Matrix.CreateRotationZ(spin * s.OutputPhase);
+                parts.Add(new("Jaw", input * Move(0, .345f, -gap)));
+                parts.Add(new("Jaw", BasisFor(2) * output * Move(0, .345f, gap)));
+                if (s.Coupling == Coupling.Straight) parts.Add(new("Spider", input * Move(0, .345f, 0)));
+                if (s.Coupling == Coupling.Distributor) parts.Add(new("Manifold", Move(0, .345f, 0)));
+                if (s.Coupling is Coupling.Reduce or Coupling.Multiply)
+                    parts.Add(new("Planetary", BasisFor(s.Coupling == Coupling.Reduce ? 0 : 2) * Move(0, .345f, 0)));
                 break;
             case Part.Ram:
                 // Eccentric pin drives a rigid .54 block link. Its lower bearing follows the slide.
@@ -134,9 +144,8 @@ internal static class Motion {
                 }
                 break;
             default:
-                if (s.Kind is Part.Belt or Part.Feeder) {
-                    parts.Add(new(s.Kind == Part.Belt ? "GreenBelt" : "RubberBelt",Matrix.Identity));
-                }
+                if (s.Kind == Part.Belt) Web(s, parts);
+                else if (s.Kind == Part.Feeder) parts.Add(new("RubberBelt", Matrix.Identity, s.Phase));
                 else for (int j = -2; j <= 2; j++) {
                     if (Math.Abs(j) < 2 && (s.Kind.IsDie() || s.Kind == Part.Junction)) continue;
                     parts.Add(new("Drum", Matrix.CreateRotationX(2 * a + j * .9f) * Move(0, .385f, .195f * j)));
@@ -151,13 +160,42 @@ internal static class Motion {
                 }
                 break;
         }
-        if (line != null && s.Kind is Part.Shaft or Part.Drive) {
-            for (int port = 0; port < 6; port++) {
-                if (line.At(s.Position + Layout.Steps[port]) == null) continue;
-                Matrix orient = port < 4 ? BasisFor(port - s.Face) : Matrix.CreateRotationX(port == 4 ? -MathF.PI/2 : MathF.PI/2);
-                float y = port >= 4 ? .5f : .345f;
-                parts.Add(new("Axle", Matrix.CreateRotationZ(a) * orient * Move(0, y, 0)));
-            }
+        if (line == null) return;
+        for (int port = 0; port < 6; port++) {
+            if (!s.HasPort(port)) continue;
+            // A machine's socket fills the space between its casting and the shaft end.
+            if (s.Kind is not (Part.Shaft or Part.Drive) &&
+                line.At(s.Position + Layout.Steps[port])?.Kind is not (Part.Shaft or Part.Drive)) continue;
+            Matrix orient = port < 4 ? BasisFor(port - s.Face) : Matrix.CreateRotationX(port == 4 ? -MathF.PI/2 : MathF.PI/2);
+            float phase = s.Kind == Part.Shaft && port == s.Face ? s.OutputPhase : s.Phase;
+            float angle = phase * (port is 2 or 3 or 5 ? MathF.Tau : -MathF.Tau);
+            parts.Add(new("Axle", Matrix.CreateRotationZ(angle) * orient * Move(0, .345f, 0)));
+        }
+    }
+
+    static void Web(Station s, List<Pose> parts) {
+        // Each half-block of exposed straight web replaces exactly one half of a bend.
+        // The back run goes the opposite way. Every extra cell adds 128 texels to the loop.
+        Matrix flip = Matrix.CreateRotationX(MathF.PI);
+        float Phase(float distance) {
+            float p = s.Phase - (s.BeltParity + distance) / Layout.BeltLength;
+            return p - MathF.Floor(p);
+        }
+        if (s.JoinedRear) {
+            parts.Add(new("GreenReach", Move(0, .384f, -.5f), Phase(-.5f)));
+            parts.Add(new("GreenReach", flip * Move(0, .384f, 0), Phase(1)));
+        }
+        else {
+            parts.Add(new("GreenNose", flip * Move(0, .384f, 0), Phase(-1)));
+            parts.Add(new("Tensioner", Matrix.CreateRotationX(s.Phase * MathF.Tau * 5) * Move(0, .384f, -.378874f)));
+        }
+        if (s.JoinedFront) {
+            parts.Add(new("GreenReach", Move(0, .384f, 0), Phase(0)));
+            parts.Add(new("GreenReach", flip * Move(0, .384f, .5f), Phase(.5f)));
+        }
+        else {
+            parts.Add(new("GreenNose", Move(0, .384f, 0), Phase(0)));
+            parts.Add(new("Tensioner", Matrix.CreateRotationX(s.Phase * MathF.Tau * 5) * Move(0, .384f, .378874f)));
         }
     }
     static Matrix BasisFor(int face) => WorkshopMeshes.Basis(face & 3);

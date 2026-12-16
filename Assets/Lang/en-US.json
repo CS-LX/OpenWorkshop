@@ -3,7 +3,7 @@
     "Drive": "Crank drive",
     "DriveGuide": "Tap to wind for 6 s, up to 18 s. Connect an IE2 engine output for continuous drive. Crouch and tap for low, high, neutral and direct. Low gear gives more torque.",
     "Shaft": "Shaft coupling",
-    "ShaftGuide": "Connects six adjacent faces, including above and below. Follow the yellow stripe or crouch and tap to read RPM.",
+    "ShaftGuide": "Tap the top to rotate or a side to operate the clutch. Crouch and tap empty-handed for reduction, overdrive, six-way take-off and direct. The arrow marks the geared end. Tap with stock to check both speeds.",
     "Roller": "Roller deck",
     "RollerGuide": "Follows the arrow. Tap with stock to load, or with an empty hand to collect. Tap an empty deck to turn it. Aim a ram across the deck to push sideways.",
     "Ram": "Cam ram",
@@ -38,7 +38,13 @@
     "Loaded": "Loaded ",
     "Rotate": "Turned",
     "Belt": "Continuous belt",
-    "BeltGuide": "Fast, high-grip continuous feed with a higher load. Replace with a roller deck for a cross-transfer. Tap the empty belt to turn it."
+    "BeltGuide": "Line up belts at the same height facing the same way. Only the two ends wrap around pulleys. Stock coasts with the belt when disconnected. Tap an empty section to rotate. Use rollers for cross-transfer.",
+    "Straight": "In line 1:1",
+    "Reduce": "Reduction 2:1, arrow end slower",
+    "Multiply": "Overdrive 1:2, arrow end faster",
+    "Distributor": "Six-way take-off, including vertical",
+    "Neutral": "Neutral, arrow end released",
+    "GearConflict": "Gear ratios conflict. Open the bypass or adjust gearing."
   },
   "IECraftingRecipes": {
     "Descriptions": {

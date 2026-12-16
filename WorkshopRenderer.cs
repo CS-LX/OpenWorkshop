@@ -34,11 +34,12 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         Motion.PoseParts(s, line, poses);
         foreach (Pose part in poses) {
             Matrix matrix = part.Matrix * world;
-            BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, s.Phase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);
+            BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, part.SurfacePhase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);
         }
         Color light = s.State switch {
-            Condition.NoRecipe or Condition.Stalled or Condition.Conflict => new Color(255, 67, 35),
+            Condition.NoRecipe or Condition.Stalled or Condition.Conflict or Condition.GearConflict => new Color(255, 67, 35),
             Condition.Blocked or Condition.NoRam => new Color(255, 177, 26),
+            _ when s.Kind == Part.Shaft && s.Coupling == Coupling.Neutral => new Color(255, 177, 26),
             Condition.Idle => new Color(49, 67, 71),
             _ => new Color(88, 178, 96)
         };

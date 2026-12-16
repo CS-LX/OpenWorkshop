@@ -11,6 +11,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
     readonly List<DriveTrain> m_trains = [];
     readonly List<Station> m_beds = [];
     readonly List<Station> m_ready = [];
+    readonly List<Station> m_open = [];
     bool m_dirty = true;
     double m_time;
     int m_cursor;
@@ -36,15 +37,57 @@ internal sealed class WorkshopLine(ILineWorld world) {
         m_dirty = true;
     }
 
-    // Shafts have six keyed ports. Tables pass rotation along their route. A ram engages its bed.
-    bool Coupled(Station a, Station b) {
+    public void SetCoupling(Station shaft, Coupling mode) {
+        if (shaft.Kind != Part.Shaft) throw new ArgumentException("Expected a shaft.", nameof(shaft));
+        if (shaft.Coupling == mode) return;
+        if (mode == Coupling.Neutral) {
+            shaft.FreePhase = shaft.OutputPhase;
+            shaft.ResumeCoupling = shaft.Coupling;
+        }
+        shaft.Coupling = mode;
+        m_dirty = true;
+    }
+
+    public void ToggleClutch(Station shaft) =>
+        SetCoupling(shaft, shaft.Coupling == Coupling.Neutral ? shaft.ResumeCoupling : Coupling.Neutral);
+
+    // A keyed port must mate at BOTH ends. A deck can also transfer motion along its material path.
+    bool Coupled(Station a, Station b, int port) {
+        if (!a.Accepts(port) || !b.Accepts(Layout.Opposite(port))) return false;
         if (a.Kind is Part.Shaft or Part.Drive || b.Kind is Part.Shaft or Part.Drive) return true;
+        if (a.Kind == Part.Belt && b.Kind == Part.Belt)
+            return a.Face == b.Face && (a.Forward == b.Position || b.Forward == a.Position);
         return Faces(a, b) || Faces(b, a);
 
-        bool Faces(Station a, Station b) => b.Kind.IsTable() &&
-            (a.Forward == b.Position ||
-             a.Kind == Part.Junction && a.Position + Layout.Steps[a.Side] == b.Position ||
-             a.Kind == Part.Roller && ToolAt(a.Position) is { } head && a.Position + Layout.Steps[head.Face] == b.Position);
+        bool Faces(Station source, Station dest) => dest.Kind.IsTable() &&
+            (source.Forward == dest.Position ||
+             source.Kind == Part.Junction && source.Position + Layout.Steps[source.Side] == dest.Position ||
+             source.Kind == Part.Roller && ToolAt(source.Position) is { } head &&
+             source.Position + Layout.Steps[head.Face] == dest.Position);
+    }
+
+    // There is one moving surface per straight run. A new end inherits the running web's
+    // texture registration, including when a section was added at the infeed.
+    void JoinBelts() {
+        foreach (Station first in m_beds) {
+            if (first.Kind != Part.Belt) continue;
+            Point3 step = Layout.Steps[first.Face];
+            bool Matches(Station? s) => s is { Kind: Part.Belt } && s.Face == first.Face;
+            if (Matches(At(first.Position - step))) continue;
+            Station reference = first;
+            int index = 0;
+            for (Station? s = first; s != null && Matches(s); s = At(s.Forward), index++) {
+                if (s.Speed > reference.Speed) reference = s;
+                s.JoinedRear = index != 0;
+                s.JoinedFront = Matches(At(s.Forward));
+            }
+            // Every two cells the same 128 texels recur. Use a world-space parity so
+            // removing the first cell cannot move the painted splice on the rest.
+            for (Station? s = first; s != null && Matches(s); s = At(s.Forward)) {
+                s.BeltParity = (s.Position.X + s.Position.Z) & 1;
+                s.Turns = reference.Phase;
+            }
+        }
     }
 
     public void Refresh() => m_dirty = true;
@@ -54,26 +97,38 @@ internal sealed class WorkshopLine(ILineWorld world) {
         m_heads.Clear();
         m_conflicts.Clear();
         m_trains.Clear();
+        m_open.Clear();
         m_beds.Clear();
         var seen = new HashSet<Point3>();
         var queue = new Queue<Station>();
         foreach (Station node in m_cells.Values) {
+            node.Ports = 0;
+            if (node.Coupling == Coupling.Neutral) m_open.Add(node);
             if (node.Kind == Part.Ram && !m_heads.TryAdd(node.Forward, node)) m_conflicts.Add(node.Forward);
             if (node.Kind.IsTable()) m_beds.Add(node);
         }
-        foreach (Station node in m_cells.Values) {
+        JoinBelts();
+        // A common speed coordinate is measured at the drive. Each port contributes a
+        // power-of-two ratio. Comparing integer exponents also catches contradictory loops.
+        foreach (Station node in m_cells.Values.OrderBy(s => s.Kind != Part.Drive)
+            .ThenBy(s => s.Position.X).ThenBy(s => s.Position.Z).ThenBy(s => s.Position.Y)) {
             if (!seen.Add(node.Position)) continue;
             var train = new DriveTrain();
             m_trains.Add(train);
+            node.GearExponent = 0;
             queue.Enqueue(node);
             while (queue.TryDequeue(out Station? current)) {
                 train.Members.Add(current);
-                foreach (Point3 step in Layout.Steps) {
-                    Point3 pos = current.Position + step;
-                    if (seen.Contains(pos) || !m_cells.TryGetValue(pos, out Station? neighbor) ||
-                        !Coupled(current, neighbor)) continue;
-                    queue.Enqueue(neighbor);
-                    seen.Add(pos);
+                for (int port = 0; port < Layout.Steps.Length; port++) {
+                    Station? neighbor = At(current.Position + Layout.Steps[port]);
+                    if (neighbor == null || !Coupled(current, neighbor, port)) continue;
+                    current.Ports |= 1 << port;
+                    int exponent = current.GearExponent + current.Shift(port) - neighbor.Shift(Layout.Opposite(port));
+                    if (seen.Add(neighbor.Position)) {
+                        neighbor.GearExponent = exponent;
+                        queue.Enqueue(neighbor);
+                    }
+                    else if (neighbor.GearExponent != exponent) train.Conflicting = true;
                 }
             }
             train.Synchronize();
@@ -96,7 +151,16 @@ internal sealed class WorkshopLine(ILineWorld world) {
     }
 
     void Tick() {
-        foreach (DriveTrain train in m_trains) train.Advance(world, Step);
+        foreach (DriveTrain train in m_trains) train.Advance(world, this, Step);
+        // The far jaw of an open clutch remains keyed to its own load, which may
+        // coast or be driven by a second motor. No torque crosses the air gap.
+        foreach (Station s in m_open) {
+            Station? far = At(s.Forward);
+            int port = s.Face ^ 2;
+            s.FreeSpeed = far == null || !far.Accepts(port) ? 0 :
+                far.Kind == Part.Shaft && far.Face == port ? far.OutputSpeed : far.Speed;
+            s.FreePhase = (s.FreePhase + s.FreeSpeed * Step) % 1;
+        }
         m_ready.Clear();
         m_poll = (m_poll + 1) % 12;
         foreach (Station bed in m_beds) {
@@ -115,14 +179,19 @@ internal sealed class WorkshopLine(ILineWorld world) {
             if (!bed.Busy) continue;
             float travel = Step * bed.Speed * bed.Kind.Pitch();
             if (bed.Travel < 0) {
-                bed.Travel = Math.Min(0, bed.Travel + travel);
+                bed.Travel += travel;
                 if (bed.Travel < 0) continue;
+                travel = bed.Travel;
+                bed.Travel = 0;
             }
             if (!bed.Released && !AtCenter(bed)) continue;
             if (bed.Kind.IsDie() && bed.Travel == 0 && bed.Hits > 0 && ToolAt(bed.Position) is { Extension: > 0.42f }) {
                 bed.State = Condition.Working;
                 continue;
             }
+            // Preserve only this crossing's residual distance, never accumulate it while blocked.
+            bed.Overrun = bed.Kind == Part.Belt && bed.JoinedFront && bed.Travel < .5f
+                ? Math.Max(0, bed.Travel + travel - .5f) : 0;
             bed.Travel = Math.Min(0.5f, bed.Travel + travel);
             if (bed.Travel >= 0.5f) m_ready.Add(bed);
         }
@@ -189,10 +258,13 @@ internal sealed class WorkshopLine(ILineWorld world) {
 
     bool Transfer(Station bed) {
         Station? next = At(bed.Destination);
+        if (next is { Kind: Part.Belt } && bed.Kind == Part.Belt && (bed.Exit ^ 2) == next.Face)
+            return false;
         bool placed = next != null
             ? next.TryLoad(bed.Value, bed.Exit)
             : m_poll == 0 && world.PutOne(bed.Destination, bed.Value);
         if (!placed) return false;
+        if (next != null && bed.Overrun > 0) next.Travel += bed.Overrun;
         if (bed.Kind == Part.Junction && bed.Sample == 0) bed.Alternate = !bed.Alternate;
         if (--bed.Count == 0) bed.Clear();
         return true;

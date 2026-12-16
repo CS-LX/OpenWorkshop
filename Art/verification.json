@@ -1,7 +1,7 @@
 {
   "density": 64,
   "atlas": 1024,
-  "charts": 1333,
+  "charts": 1375,
   "closed_parts": 132,
   "groups": {
     "Drive": {
@@ -13,12 +13,24 @@
       "faces": 340
     },
     "Shaft": {
-      "objects": 5,
-      "faces": 220
+      "objects": 6,
+      "faces": 240
     },
-    "Hub": {
+    "Jaw": {
       "objects": 1,
-      "faces": 152
+      "faces": 156
+    },
+    "Spider": {
+      "objects": 1,
+      "faces": 76
+    },
+    "Planetary": {
+      "objects": 1,
+      "faces": 108
+    },
+    "Manifold": {
+      "objects": 1,
+      "faces": 36
     },
     "Axle": {
       "objects": 1,
@@ -49,12 +61,20 @@
       "faces": 104
     },
     "Belt": {
-      "objects": 11,
-      "faces": 286
+      "objects": 5,
+      "faces": 142
     },
-    "GreenBelt": {
+    "Tensioner": {
       "objects": 1,
-      "faces": 56
+      "faces": 80
+    },
+    "GreenNose": {
+      "objects": 1,
+      "faces": 34
+    },
+    "GreenReach": {
+      "objects": 1,
+      "faces": 6
     },
     "RubberBelt": {
       "objects": 1,
@@ -101,8 +121,8 @@
       "faces": 36
     }
   },
-  "polygons": 2976,
-  "max_relative_uv_error": 9.85e-05,
+  "polygons": 3118,
+  "max_relative_uv_error": 6.9e-05,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0
 }

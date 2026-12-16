@@ -39,7 +39,7 @@ with (OUT/'Parts.bin').open('wb') as f:
                 for chunk in chunks:
                     normal=game(poly.normal)
                     flags=int(name=='Signal' and normal[1]>.99)
-                    if name in ('GreenBelt','RubberBelt') and poly.index<14: flags|=2
+                    if poly.index<{'GreenReach':1,'GreenNose':8,'RubberBelt':14}.get(name,0): flags|=2
                     data.append(struct.pack('<BB3b',len(chunk),flags,
                                             *[round(127*c) for c in normal]))
                     for l in chunk:
@@ -105,12 +105,21 @@ for x,z,r,tool in ((-1,0,1,'Press'),(2,-1,0,'Press'),(4,-1,0,'Shuttle')):
     fit('Slide',lambda a:base@pose(0,-.27*stroke(a)))
     if tool=='Press': fit(tool,lambda a:base@pose(0,-.27*stroke(a)))
     else: fit(tool,lambda a:base@pose(0,0,.42+.82*stroke(a)))
-for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt',0,2,0),
+for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt',0,2,0),('Belt',0,3,0),('Belt',0,4,0),
                    ('Roller',-1,1,3),('Breaker',2,0,1),('Roller',3,0,1),('Roller',4,0,1),('Roller',4,1,0)]:
     base=pose(x,0,z,r*pi/2)
     fit('Signal',base@pose(.414,.457,.071 if name=='Feeder' else -.148))
     fit(name,base)
-    if name in ('Feeder','Belt'): fit('GreenBelt' if name=='Belt' else 'RubberBelt',base)
+    if name=='Feeder': fit('RubberBelt',base)
+    if name=='Belt':
+        for sign in (-1,1):
+            turn=rx(pi) if sign<0 else rx(0)
+            if z+sign not in range(2,5):
+                fit('GreenNose',base@pose(0,.384)@turn)
+                fit('Tensioner',lambda a:base@pose(0,.384,sign*pulley)@rx(5*a))
+            else:
+                for angle in (0,pi):
+                    fit('GreenReach',base@pose(0,.384)@turn@rx(angle)@pose(0,0,-.5 if angle else 0))
     for j in range(-2,3):
         if name in ('Feeder','Belt'): continue
         if abs(j)<2 and name in ('Platen','Breaker','Junction'): continue
@@ -120,10 +129,14 @@ for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt'
     if name=='Junction':
         fit('Gate',lambda a:base@pose(0,.432,0,-stroke(a)*pi/2))
         fit('Branch',base@pose(0,.467,0,-pi/2))
-fit('Shaft',pose(-2,0,0,pi/2))
-fit('Hub',lambda a:pose(-2,.345,0,pi/2)@rz(a))
-fit('Axle',lambda a:pose(-2,.345,0,pi/2)@rz(a))
-fit('Axle',lambda a:pose(-2,.345,0,pi)@rz(a))
+for x,z,r,mode in [(-2,0,0,'Manifold'),(1,3,pi/2,'Planetary'),(2,3,pi/2,'Spider')]:
+    fit('Shaft',pose(x,0,z,r))
+    base=pose(x,.345,z,r)
+    fit('Jaw',lambda a:base@rz(-a))
+    fit('Jaw',lambda a:base@rz(-a*(.5 if mode=='Planetary' else 1))@pose(0,0,0,pi))
+    fit(mode,(lambda a:base@rz(-a)) if mode=='Spider' else base)
+    fit('Axle',lambda a:base@pose(0,0,0,pi)@rz(a))
+    fit('Axle',lambda a:base@pose(0,0,0,pi/2 if mode=='Manifold' else 0)@rz(-a))
 assert placed==set(groups)
 scene.frame_set(9)
 for area in bpy.context.screen.areas:

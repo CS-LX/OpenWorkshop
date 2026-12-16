@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$GameDir)
+param([Parameter(Mandatory=$true)][string]$GameDir, [switch]$LineShaft)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath("$PSScriptRoot/../../../..")
 $package = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Debug/net10.0/OpenWorkshop.scmod")
@@ -11,8 +11,10 @@ foreach ($file in 'Content.zip','glfw3.dll','openal32.dll','wrap_oal.dll','openx
     if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $bin $file) }
 }
 $out = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Preview")
+if ($LineShaft) { $out = Join-Path $out 'Linkage' }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $arguments = '"{0}" "{1}" "{2}"' -f $root,$package,$out
+if ($LineShaft) { $arguments += ' shaft' }
 $process = Start-Process -FilePath (Join-Path $bin 'WorkshopPreview.exe') -ArgumentList $arguments -WorkingDirectory $bin -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out 'preview.log') -RedirectStandardError (Join-Path $out 'errors.log')
 $handle = $process.Handle
 if (!$process.WaitForExit(150000)) { throw "Preview is still running with PID $($process.Id)" }

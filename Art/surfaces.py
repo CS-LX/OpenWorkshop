@@ -7,11 +7,11 @@ for ch in islands:
     ch.lo=q.min(axis=0)
     ch.size=(q.max(axis=0)-ch.lo)*DENSITY
     ch.w,ch.h=[max(1,ceil(v-1e-6))+2*PAD for v in ch.size]
-    ch.flip=ch.h>ch.w
+    ch.flip=ch.h>ch.w and ch.kind!='pvc'
     if ch.flip: ch.w,ch.h=ch.h,ch.w
     if ch.kind in ('pvc','mat'):
-        assert abs(ch.size[0]-136)<.001 and not ch.flip
-        ch.w+=136
+        assert round(ch.size[0]) in (32,64,136) and not ch.flip
+        ch.w+=128 if ch.kind=='pvc' else 136
 
 def layout(side):
     # Sort by short dimension. Fit into the tightest free horizontal span.
@@ -87,7 +87,7 @@ base={'iron':67,'frame':94,'steel':161,'machined':206,'zinc':188,'rubber':28,'da
       'knurl':36,'panel':51,'ground':185,'fan':111,'dial':161,'roller':191,
       'pan':87,'arrow':206,'turntable':88,'press':148,'lamp':255,
       'flatmark':68,'toothmark':68,'branch':53,'headmark':197}
-base.update(roller=148,ground=92,knurl=28,rim=56,key=106,rail=57,direction=62,pvc=83,mat=45)
+base.update(roller=148,ground=92,knurl=28,rim=56,key=106,witness=84,rail=57,direction=62,pvc=83,mat=45)
 atlas=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
 guide=np.full_like(atlas,[27,31,34])
 used=np.zeros((SIZE,SIZE),dtype=np.uint8)
@@ -102,7 +102,8 @@ def paint(ch):
     if ch.flip: xs,ys=ys,xs
     x=np.clip(xs-PAD+.5,.02,max(.02,w-.02))
     y=np.clip(ys-PAD+.5,.02,max(.02,h-.02))
-    if k in ('pvc','mat'): x=(xs-PAD+.5)%136
+    period=128 if k=='pvc' else 136
+    if k in ('pvc','mat'): x=(xs-PAD+.5)%period
     X=x-w/2; Y=y-h/2
     edge=np.minimum(np.minimum(x,w-x),np.minimum(y,h-y))
     a=base[k]+rng.normal(0,1.9,x.shape)
@@ -162,19 +163,26 @@ def paint(ch):
     if k in ('rail','direction'):
         rgb[:,:,0]-=5
         rgb[:,:,2]+=4
+    if k=='witness':
+        # One broad enamel witness line, set back from each turned shoulder.
+        rgb[(x>w*.22)&(x<w*.34)]=[226,186,68]
+        rgb[(x>w*.34)&(x<w*.38)]=[41,43,42]
     if k=='rim':
         rgb+=np.array([43,-10,-16])
     if k=='branch':
         rgb[~stripe]=[42,79,112]
     if k in ('pvc','mat'):
         # Paint a matte fabric-backed cover. Only the surface that meets the product travels.
-        yarn=rng.normal(0,2.4,(ch.h,136))
-        a=base[k]+yarn[ys,(xs-PAD)%136]+np.where((x.astype(int)+y.astype(int))%2,1,-1)
-        a+=np.where((x+y*.24)%68<1.3,10,0)
+        yarn=np.random.default_rng(759).normal(0,2.4,(ch.h,period))
+        a=base[k]+yarn[ys,(xs-PAD)%period]+np.where((x.astype(int)+y.astype(int))%2,1,-1)
+        a+=np.where((x+y*.24)%(period//2)<1.3,10,0)
         a-=np.where((y<1.6)|(y>h-1.6),14,0)
         rgb=np.stack([a,a,a],axis=-1)
         if k=='pvc': rgb+=np.array([-42,14,-18])
-        rgb[((x+y*.24)%68<2.5)&(y<5)&(y>2)]=[174,177,162]
+        rgb[((x+y*.24)%(period//2)<2.5)&(y<5)&(y>2)]=[174,177,162]
+        if k=='pvc':
+            rgb[((x+y*.24)%64<2.6)&(y>h-5)&(y<h-2)]=[176,182,166]
+            rgb[((x+y*.24)%128<3)&(y<8)&(y>5)]=[146,158,137]
         return rgb
     if k in ('steel','machined','roller','zinc','satin'): rgb[:,:,2]+=2
     if k in ('hazard','press'):

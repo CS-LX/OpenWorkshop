@@ -127,7 +127,7 @@ public sealed class WorkshopTests {
         gate.TryLoad(44, 0, true);
         yard.Run(1000);
         Assert.Empty(bin);
-        Assert.Equal(44, Assert.Single(yard.Line.Stations.Where(s => s.Busy)).Value);
+        Assert.Equal(44, Assert.Single(yard.Line.Stations, s => s.Busy).Value);
         gate.Sample = 44;
         yard.Run(600);
         Assert.Equal(new[] { 44 }, bin);
@@ -295,5 +295,267 @@ public sealed class WorkshopTests {
         b.Run(100);
         Assert.Equal(new[]{77},output);
         Assert.False(restored.Busy);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void FourBeltsShareTwoBendsAndCarryStockWithoutSlippingAcrossSeams(int face) {
+        var y = new Yard();
+        Point3 step = Layout.Steps[face];
+        Station Place(Part kind, int n) => y.Add(kind, step.X*n, step.Z*n, face);
+        Place(Part.Drive, -1);
+        var run = Enumerable.Range(0,4).Select(n => Place(Part.Belt,n)).ToArray();
+        y.Run(40);
+        Assert.True(run[0].TryLoad(42,face));
+        List<Pose> poses = [];
+        int bends = 0, pulleys = 0;
+        foreach (var belt in run) {
+            Motion.PoseParts(belt,y.Line,poses);
+            bends += poses.Count(p => p.Name == "GreenNose");
+            pulleys += poses.Count(p => p.Name == "Tensioner");
+            Assert.Equal(belt == run[0], !belt.JoinedRear);
+            Assert.Equal(belt == run[3], !belt.JoinedFront);
+        }
+        Assert.Equal(2,bends);
+        Assert.Equal(2,pulleys);
+        float distance = 0;
+        int crossed = 0;
+        for (int i=0; i<240 && distance<3.66f; i++) {
+            y.Run(1);
+            distance += run[0].Speed * WorkshopLine.Step * Layout.BeltLength;
+            Station carrying = Assert.Single(run, s => s.Busy);
+            int index = Array.IndexOf(run,carrying);
+            if (index > crossed) crossed++;
+            Assert.Equal(distance, index + carrying.Travel + .5f, 4);
+            Assert.Equal(42,carrying.Value);
+            Assert.Equal(run[0].Phase,carrying.Phase,6);
+        }
+        Assert.Equal(3,crossed);
+        y.Line.Remove(run[1].Position);
+        y.Run(1);
+        Assert.False(run[0].JoinedFront);
+        Assert.False(run[2].JoinedRear);
+        Assert.True(run[2].JoinedFront);
+        y.Line.Rotate(run[2],(face+1)&3);
+        y.Run(1);
+        Assert.False(run[2].JoinedFront);
+        Assert.False(run[3].JoinedRear);
+    }
+
+    [Fact] public void ExtendingARunningWebAtTheBackDoesNotRewindIt() {
+        var y = new Yard();
+        y.Add(Part.Drive,-1,0);
+        var web = y.Add(Part.Belt,0,0);
+        y.Run(22);
+        float phase = web.Phase;
+        var extra = y.Add(Part.Belt,0,-1);
+        y.Line.Advance(0);
+        Assert.Equal(phase, web.Phase,6);
+        Assert.Equal(phase, extra.Phase,6);
+        Assert.NotEqual(web.BeltParity,extra.BeltParity);
+        var side = y.Add(Part.Belt,1,0,0);
+        var opposite = y.Add(Part.Belt,0,1,2);
+        y.Run(1);
+        Assert.False(web.JoinedFront);
+        Assert.False(side.JoinedRear);
+        Assert.False(opposite.JoinedFront);
+        Assert.Equal(0,opposite.Speed);
+        Assert.Equal(0,side.Speed);
+    }
+
+    [Fact] public void ShaftAxisControlsWhichPortsDeliverTorqueAndWhichStubsAppear() {
+        var y = new Yard();
+        y.Add(Part.Drive,0,-1);
+        var shaft = y.Add(Part.Shaft,0,0,0);
+        var front = y.Add(Part.Roller,0,1);
+        var side = y.Add(Part.Roller,1,0,1);
+        var top = new Station(shaft.Position + Point3.UnitY,Part.Shaft,0);
+        y.Line.Add(top);
+        y.Line.SetCoupling(top,Coupling.Distributor);
+        y.Run(90);
+        Assert.True(front.Speed>0);
+        Assert.Equal(0,side.Speed);
+        Assert.Equal(0,top.Speed);
+        List<Pose> poses = [];
+        Motion.PoseParts(shaft,y.Line,poses);
+        Assert.Equal(2,poses.Count(p => p.Name=="Axle"));
+        y.Line.SetCoupling(shaft,Coupling.Distributor);
+        y.Run(90);
+        Motion.PoseParts(shaft,y.Line,poses);
+        Assert.Equal(4,poses.Count(p => p.Name=="Axle"));
+        Assert.Equal(front.Speed,side.Speed);
+        Assert.Equal(front.Speed,top.Speed);
+        Assert.True(top.Speed>0);
+        y.Line.SetCoupling(shaft,Coupling.Straight);
+        y.Line.Rotate(shaft,1);
+        y.Run(180);
+        Assert.Equal(0,front.Speed);
+        Assert.Equal(0,side.Speed);
+        Assert.False(shaft.HasPort(2));
+    }
+
+    [Theory]
+    [InlineData(0,false,.5f)]
+    [InlineData(2,false,2f)]
+    [InlineData(0,true,2f)]
+    [InlineData(2,true,.5f)]
+    public void GearingWorksInBothDirectionsAndRetainsTheOutputKeyAcrossSave(int face,bool high,float factor) {
+        var y = new Yard();
+        var drive = y.Add(Part.Drive,0,-1);
+        var shaft = y.Add(Part.Shaft,0,0,face);
+        y.Line.SetCoupling(shaft,high ? Coupling.Multiply : Coupling.Reduce);
+        var end = y.Add(Part.Shaft,0,1);
+        var belt = y.Add(Part.Belt,0,2);
+        y.Run(110);
+        Assert.True(drive.Speed>0);
+        Assert.Equal(drive.Speed*factor,belt.Speed,5);
+        for (int tick=0; tick<135; tick++) {
+            y.Run(1);
+            float key = face == 0 ? shaft.OutputPhase : shaft.Phase;
+            Assert.Equal(key,end.Phase,4);
+        }
+        var root = new TemplatesDatabase.ValuesDictionary();
+        WorkshopState.Write(root,y.Line.Stations);
+        var resumed = new Yard();
+        foreach (var s in WorkshopState.Read(root)) resumed.Line.Add(s);
+        resumed.Run(1);
+        y.Run(1);
+        Assert.Equal(shaft.Coupling,resumed.Line.At(shaft.Position)!.Coupling);
+        Assert.Equal(shaft.OutputPhase,resumed.Line.At(shaft.Position)!.OutputPhase,5);
+        Assert.Equal(belt.Speed,resumed.Line.At(belt.Position)!.Speed,5);
+    }
+
+    [Fact] public void DisengagedJawLeavesInputLiveAndReconnectsWithoutLosingStock() {
+        var y = new Yard();
+        var drive = y.Add(Part.Drive,0,-1);
+        var shaft = y.Add(Part.Shaft,0,0);
+        var belt = y.Add(Part.Belt,0,1);
+        var bin = y.Bin(0,2);
+        y.Run(90);
+        y.Line.SetCoupling(shaft,Coupling.Neutral);
+        y.Run(120);
+        Assert.True(shaft.Speed>0);
+        Assert.Equal(drive.Speed,shaft.Speed);
+        Assert.False(shaft.HasPort(0));
+        Assert.Equal(0,belt.Speed);
+        belt.TryLoad(43,0,true);
+        y.Run(100);
+        Assert.Equal(0,belt.Travel);
+        Assert.Empty(bin);
+        y.Line.SetCoupling(shaft,Coupling.Straight);
+        y.Run(120);
+        Assert.Equal(new[]{43},bin);
+    }
+
+    [Fact] public void AReductionCanStartTheSameLoadedLineThatStallsTheOverdrive() {
+        var y = new Yard { Motor=false };
+        var drive = y.Add(Part.Drive,0,-2);
+        var shaft = y.Add(Part.Shaft,0,-1);
+        for (int i=0; i<14; i++) y.Add(Part.Belt,0,i);
+        y.Line.SetCoupling(shaft,Coupling.Multiply);
+        drive.Wind();
+        y.Run(50);
+        Assert.Equal(Condition.Stalled,drive.State);
+        y.Line.SetCoupling(shaft,Coupling.Reduce);
+        y.Run(100);
+        Assert.True(drive.Speed>.1f);
+        Assert.Equal(drive.Speed*.5f,y.Line.At(new Point3(0,5,13))!.Speed,5);
+    }
+
+    [Fact] public void InconsistentBypassLocksWithoutStrikesAndRecoversWhenRemoved() {
+        var y = new Yard();
+        var drive = y.Add(Part.Drive,0,-1);
+        var shaft = y.Add(Part.Shaft,0,0);
+        y.Line.SetCoupling(shaft,Coupling.Reduce);
+        var fork = y.Add(Part.Shaft,0,1);
+        y.Line.SetCoupling(fork,Coupling.Distributor);
+        var bypass = y.Add(Part.Shaft,1,1);
+        y.Line.SetCoupling(bypass,Coupling.Distributor);
+        y.Add(Part.Shaft,1,0);
+        var corner = y.Add(Part.Shaft,1,-1);
+        y.Line.SetCoupling(corner,Coupling.Distributor);
+        y.Add(Part.Ram,0,2);
+        var die = y.Add(Part.Platen,0,3);
+        die.TryLoad(11,0,true);
+        y.Run(120);
+        Assert.Equal(Condition.GearConflict,drive.State);
+        Assert.Equal(0,drive.Speed);
+        Assert.Equal(0,y.Impacts);
+        y.Line.Remove(bypass.Position);
+        y.Run(360);
+        Assert.True(drive.Speed>0);
+        Assert.Equal(12,die.Value);
+        Assert.Equal(2,y.Impacts);
+    }
+
+    [Fact] public void TwoIndependentDrivesCanTurnTheJawsOfOneOpenClutchAtDifferentSpeeds() {
+        var y = new Yard();
+        var input = y.Add(Part.Drive,0,-1);
+        input.Ratio = Ratio.Low;
+        var shaft = y.Add(Part.Shaft,0,0);
+        y.Line.SetCoupling(shaft,Coupling.Reduce);
+        y.Line.ToggleClutch(shaft);
+        var output = y.Add(Part.Drive,0,1);
+        y.Run(180);
+        Assert.Equal(input.Speed,shaft.Speed);
+        Assert.Equal(output.Speed,shaft.OutputSpeed);
+        Assert.True(output.Speed > input.Speed * 1.5f);
+        var root = new TemplatesDatabase.ValuesDictionary();
+        WorkshopState.Write(root,y.Line.Stations);
+        var restored = new Yard();
+        foreach (var part in WorkshopState.Read(root)) restored.Line.Add(part);
+        var split = restored.Line.At(shaft.Position)!;
+        Assert.Equal(Coupling.Neutral,split.Coupling);
+        Assert.Equal(shaft.OutputPhase,split.OutputPhase,6);
+        restored.Line.ToggleClutch(split);
+        restored.Run(60);
+        Assert.Equal(Coupling.Reduce,split.Coupling);
+        Assert.Equal(split.Speed*.5f,restored.Line.At(output.Position)!.Speed,5);
+    }
+
+    [Fact] public void HeadOnBeltsDoNotPowerEachOtherOrBounceStockBetweenCells() {
+        var y = new Yard();
+        y.Add(Part.Drive,0,-1);
+        var start = y.Add(Part.Belt,0,0);
+        var reverse = y.Add(Part.Belt,0,1,2);
+        start.TryLoad(42,0);
+        y.Run(120);
+        Assert.Equal(Condition.Blocked,start.State);
+        Assert.Equal(42,start.Value);
+        Assert.Equal(0,reverse.Speed);
+        Assert.False(reverse.Busy);
+        y.Line.Rotate(reverse,0);
+        var bin = y.Bin(0,2);
+        y.Run(120);
+        Assert.Equal(new[]{42},bin);
+    }
+
+    [Fact] public void LoadedDownstrokeSlowsTheOtherBranchOfTheSameDrive() {
+        var loaded = new Yard();
+        var idle = new Yard();
+        foreach (Yard y in new[]{loaded,idle}) {
+            y.Add(Part.Drive,0,-1);
+            var split = y.Add(Part.Shaft,0,0);
+            y.Line.SetCoupling(split,Coupling.Distributor);
+            y.Add(Part.Belt,1,0,1);
+            y.Add(Part.Ram,0,1);
+            var die = y.Add(Part.Breaker,0,2);
+            die.TryLoad(11,0,true);
+            // The other bed has the same stock mass but no forming resistance.
+            if (y == idle) die.Rejected = true;
+        }
+        var head = loaded.Line.At(new(0,5,1))!;
+        var branch = loaded.Line.At(new(1,5,0))!;
+        var free = idle.Line.At(branch.Position)!;
+        for (int i=0; i<120 && loaded.Impacts==0; i++) {
+            if (head.Extension < .65f) Assert.Equal(free.Speed,branch.Speed,6);
+            loaded.Run(1);
+            idle.Run(1);
+        }
+        Assert.Equal(1,loaded.Impacts);
+        Assert.True(free.Speed - branch.Speed > .02f);
     }
 }

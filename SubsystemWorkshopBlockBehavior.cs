@@ -29,11 +29,11 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
     public void Update(float dt) => m_line.Advance(dt);
     public void Draw(Camera camera, int order) => m_renderer.Draw(camera, m_line);
 
-    public override void OnBlockGenerated(int value, int x, int y, int z, bool isLoaded) => Attach(value, new(x, y, z));
+    public override void OnBlockGenerated(int value, int x, int y, int z, bool isLoaded) => Attach(value, new(x, y, z), isLoaded);
     public override void OnBlockAdded(int value, int oldValue, int x, int y, int z) => Attach(value, new(x, y, z));
     public override void OnBlockModified(int value, int oldValue, int x, int y, int z) => Attach(value, new(x, y, z));
 
-    void Attach(int value, Point3 p) {
+    void Attach(int value, Point3 p, bool legacy = false) {
         Part kind = Kind(value);
         if (m_line.At(p) is { } current) {
             if (current.Kind == kind) {
@@ -50,7 +50,10 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             }
             Eject(saved);
         }
-        m_line.Add(new Station(p, kind, Face(value)));
+        var station = new Station(p, kind, Face(value));
+        // Old worlds omitted idle couplings from the save. Preserve their original six ports.
+        if (legacy && kind == Part.Shaft) station.Coupling = Coupling.Distributor;
+        m_line.Add(station);
     }
 
     public override void OnBlockRemoved(int value, int newValue, int x, int y, int z) {
@@ -102,6 +105,16 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
                 else s.Ratio++;
                 Hint(Label(s.Disengaged ? "Open" : s.Ratio.ToString()) + "  ·  " + Status());
             }
+            return true;
+        }
+        if (s.Kind == Part.Shaft && held == 0 && (crouch || ray.CellFace.Face < 4)) {
+            if (!crouch) m_line.ToggleClutch(s);
+            else m_line.SetCoupling(s, s.Coupling >= Coupling.Distributor ? Coupling.Straight : s.Coupling + 1);
+            Hint(Label(s.Coupling.ToString()));
+            return true;
+        }
+        if (s.Kind == Part.Shaft && held != 0) {
+            Hint($"{Label(s.Coupling.ToString())}  ·  {Status()} → {s.OutputSpeed * 60:0} rpm");
             return true;
         }
         if (s.Kind == Part.Junction && crouch) {
