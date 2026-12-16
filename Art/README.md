@@ -1,5 +1,7 @@
 # 工业时代：反黑盒 · 美术与装配
 
+**动手前先读[美术设计规范](../docs/美术设计规范.md)。** 先用[同机位对照图](../docs/美术对照.png)确定轮廓、明暗和识别距离，再按本文处理建模、展 UV、导出和预览。
+
 [装配源文件](OpenWorkshop.blend) · [UV 线框](UV.png) · [游戏图集](../Assets/Workshop/Metal.png) · [几何检查结果](verification.json) · [玩家视角](Operator.png) · [运动演示](Workshop.mp4)
 
 ## 怎样确定风格
@@ -53,17 +55,18 @@
 
 ## 重建
 
-在仓库根目录使用 Blender 5.0 的后台模式。运行脚本会更新本目录的装配、UV 检查图、验证结果以及 Assets 下的运行时文件。
+以下命令从工业时代 2 主仓库根目录运行，使用 Blender 5.0 的后台模式。运行脚本会更新本目录的装配、UV 检查图、验证结果以及 Assets 下的运行时文件。
 
 ```powershell
 blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/build.py
 ```
 
-按[搭建指南](../README.md)重建模组包并运行预览，再用以下命令导出图册和无声视频。图册需要 Pillow 和微软雅黑字体。
+按[构建与复验](../README.md#构建与复验)重建模组包并运行普通、`-LineShaft` 和 `-Transmission` 预览，沿用其中的 `$game`。图册脚本读取预览输出，需要 Pillow 和微软雅黑字体。美术对照图取自普通预览图标、已选定的 [Operator.png](Operator.png) 与 `-Transmission` 的引擎侧视图。更新机位、参考物顺序或操作侧截图时，同步核对[制图脚本](../Tools/WorkshopPreview/style_sheet.py)里的图标编号和引线位置。
 
 ```powershell
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Factory
 python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py
+python Addons/OpenWorkshop/Tools/WorkshopPreview/style_sheet.py
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Factory/frame-%03d.png -frames:v 336 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Factory.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Transmission/frame-%03d.png -frames:v 192 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Transmission.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Linkage/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Linkage.mp4

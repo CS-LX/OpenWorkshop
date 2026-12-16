@@ -4,7 +4,7 @@
 
 同一只偏心冲头，对准平砧会压板，换成齿砧会碎矿，对准镀锌辊道会把工件横推到另一条线。每件原料都有实际位置。拆开、改道或堵住一段，其他部件会跟着改变行为。
 
-[看传动与离合](Art/Linkage.mp4) · [看压板分拣](Art/Workshop.mp4) · [十二种部件速查](Art/Parts.png) · [可编辑的 Blender 装配](Art/OpenWorkshop.blend) · [模型与材质说明](Art/README.md)
+[看传动与离合](Art/Linkage.mp4) · [看压板分拣](Art/Workshop.mp4) · [十二种部件速查](Art/Parts.png) · [可编辑的 Blender 装配](Art/OpenWorkshop.blend) · [美术设计规范](docs/美术设计规范.md) · [模型与材质制作](Art/README.md)
 
 ![铜、钢混合进料的压板分拣线](Art/Workshop.png)
 
@@ -107,9 +107,13 @@
 - 可对接普通箱子、铁箱、钢箱、发射器和明确声明进出料槽的工业机器。不会从机器燃料槽、升级槽或工作台预览格抢料。
 - 区块卸载时暂停，重载后恢复。保存工件值、数量、位置、冲击次数、转速、相位、上弦量、挡位及分流设置。单机为首版验收范围，未验证多人同步。固定方块号为 555。
 
+## 开发与美术
+
+[按任务查阅制作与验收资料](CONTRIBUTING.md)。新增部件或调整模型、贴图、UV、接口、动画、特效时，先读[美术设计规范](docs/美术设计规范.md)，再按[美术与装配](Art/README.md)重建资源。对照[玩家视角](Art/Operator.png)和[双跨车间](Art/Factory.png)，检查运行时还能否一眼分清工件、动力和出口。
+
 ## 构建与复验
 
-在仓库根目录运行。测试配置只做逻辑验证。第二条命令使用已经构建好的工业时代 2 和 RecipaediaEX Debug 依赖，若是全新检出，请先按仓库指南构建这两个项目。
+在工业时代 2 主仓库根目录运行。测试配置只做逻辑验证。第二条命令使用已经构建好的工业时代 2 和 RecipaediaEX Debug 依赖，若是全新检出，请先按仓库指南构建这两个项目。
 
 ```powershell
 dotnet test Addons/OpenWorkshop/Tests/OpenWorkshop.Tests.csproj -c Test
