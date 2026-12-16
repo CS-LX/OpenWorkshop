@@ -1,0 +1,108 @@
+{
+  "density": 64,
+  "atlas": 1024,
+  "charts": 1333,
+  "closed_parts": 132,
+  "groups": {
+    "Drive": {
+      "objects": 4,
+      "faces": 232
+    },
+    "Wheel": {
+      "objects": 4,
+      "faces": 340
+    },
+    "Shaft": {
+      "objects": 5,
+      "faces": 220
+    },
+    "Hub": {
+      "objects": 1,
+      "faces": 152
+    },
+    "Axle": {
+      "objects": 1,
+      "faces": 66
+    },
+    "Roller": {
+      "objects": 15,
+      "faces": 342
+    },
+    "Drum": {
+      "objects": 1,
+      "faces": 66
+    },
+    "Platen": {
+      "objects": 13,
+      "faces": 334
+    },
+    "Breaker": {
+      "objects": 13,
+      "faces": 341
+    },
+    "Feeder": {
+      "objects": 11,
+      "faces": 262
+    },
+    "Pinch": {
+      "objects": 1,
+      "faces": 104
+    },
+    "Belt": {
+      "objects": 11,
+      "faces": 286
+    },
+    "GreenBelt": {
+      "objects": 1,
+      "faces": 56
+    },
+    "RubberBelt": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Junction": {
+      "objects": 18,
+      "faces": 474
+    },
+    "Gate": {
+      "objects": 2,
+      "faces": 90
+    },
+    "Branch": {
+      "objects": 1,
+      "faces": 20
+    },
+    "Ram": {
+      "objects": 7,
+      "faces": 460
+    },
+    "Cam": {
+      "objects": 6,
+      "faces": 304
+    },
+    "Link": {
+      "objects": 3,
+      "faces": 150
+    },
+    "Slide": {
+      "objects": 6,
+      "faces": 172
+    },
+    "Press": {
+      "objects": 3,
+      "faces": 115
+    },
+    "Shuttle": {
+      "objects": 3,
+      "faces": 108
+    },
+    "Signal": {
+      "objects": 1,
+      "faces": 36
+    }
+  },
+  "polygons": 2976,
+  "max_relative_uv_error": 9.85e-05,
+  "nonmanifold_edges": 0,
+  "overlapping_chart_bounds": 0
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<OpenWorkshop>
+  <ProjectTemplate Name="Project" Guid="85023bf8-1c90-4dd1-9442-e6c13691d078">
+    <MemberSubsystemTemplate Name="WorkshopBlockBehavior" Guid="be136522-d548-42f0-8590-4838b88e407c" InheritanceParent="aea46453-65b5-463a-9e0b-45f80bc41285">
+      <Parameter Name="Class" Guid="b3b524bf-185a-425c-a12d-bcb5c1a07ede" Value="OpenWorkshop.SubsystemWorkshopBlockBehavior" Type="string" />
+    </MemberSubsystemTemplate>
+  </ProjectTemplate>
+</OpenWorkshop>

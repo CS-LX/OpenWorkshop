@@ -1,0 +1,22 @@
+param([Parameter(Mandatory=$true)][string]$GameDir)
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath("$PSScriptRoot/../../../..")
+$package = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Debug/net10.0/OpenWorkshop.scmod")
+if (!(Test-Path -LiteralPath $package)) { throw 'Build OpenWorkshop in Debug first.' }
+dotnet build "$PSScriptRoot/WorkshopPreview.csproj" -c Test --nologo -v:q
+if ($LASTEXITCODE) { throw 'Preview build failed.' }
+$bin = Join-Path $PSScriptRoot 'bin/Test/net10.0'
+foreach ($file in 'Content.zip','glfw3.dll','openal32.dll','wrap_oal.dll','openxr_loader.dll') {
+    $source = Join-Path $GameDir "bin/Debug/$file"
+    if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $bin $file) }
+}
+$out = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Preview")
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+$arguments = '"{0}" "{1}" "{2}"' -f $root,$package,$out
+$process = Start-Process -FilePath (Join-Path $bin 'WorkshopPreview.exe') -ArgumentList $arguments -WorkingDirectory $bin -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out 'preview.log') -RedirectStandardError (Join-Path $out 'errors.log')
+$handle = $process.Handle
+if (!$process.WaitForExit(150000)) { throw "Preview is still running with PID $($process.Id)" }
+$process.Refresh()
+Get-Content (Join-Path $out 'preview.log')
+Get-Content (Join-Path $out 'errors.log')
+if ($process.ExitCode -ne 0) { throw "Preview failed with code $($process.ExitCode)" }

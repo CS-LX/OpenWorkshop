@@ -1,0 +1,138 @@
+"""Validate corner lengths and topology before exporting indexed polygons to Survivalcraft."""
+atlas_image=bpy.data.images.load(str(OUT/'Metal.png'))
+atlas_image.pack()
+mat=bpy.data.materials.new('Workshop | painted metal • 64 px per block')
+mat.use_nodes=True
+tree=mat.node_tree
+tex=tree.nodes.new('ShaderNodeTexImage')
+tex.image=atlas_image
+tex.interpolation='Closest'
+shader=tree.nodes.get('Principled BSDF')
+shader.inputs['Metallic'].default_value=.23
+shader.inputs['Roughness'].default_value=.58
+tree.links.new(tex.outputs['Color'],shader.inputs['Base Color'])
+report={'density':DENSITY,'atlas':SIZE,'charts':len(islands),'closed_parts':len(pieces),'groups':{}}
+total_faces=0
+max_error=0
+with (OUT/'Parts.bin').open('wb') as f:
+    f.write(b'OW03'+struct.pack('<H',len(groups)))
+    for name,assemblies in groups.items():
+        data=[]
+        count=0
+        for obj in assemblies:
+            mesh=obj.data
+            mesh.materials.append(mat)
+            mesh.calc_loop_triangles()
+            total_faces+=len(mesh.polygons)
+            tris=collections.defaultdict(list)
+            for tri in mesh.loop_triangles: tris[tri.polygon_index].append(tri)
+            for poly in mesh.polygons:
+                loops=list(poly.loop_indices)
+                for i,j in zip(loops,loops[1:]+loops[:1]):
+                    a,b=[mesh.vertices[mesh.loops[l].vertex_index].co for l in (i,j)]
+                    u,v=[mesh.uv_layers.active.data[l].uv for l in (i,j)]
+                    error=abs((u-v).length*SIZE/(a-b).length/DENSITY-1)
+                    max_error=max(max_error,error)
+                    if error>.001: raise ValueError(f'Distorted UV {obj.name}/{poly.index} {error}')
+                # Preserve authored quads, use Blender tessellation for concave outlines.
+                chunks=[loops] if len(loops)<=4 else [t.loops for t in tris[poly.index]]
+                for chunk in chunks:
+                    normal=game(poly.normal)
+                    flags=int(name=='Signal' and normal[1]>.99)
+                    if name in ('GreenBelt','RubberBelt') and poly.index<14: flags|=2
+                    data.append(struct.pack('<BB3b',len(chunk),flags,
+                                            *[round(127*c) for c in normal]))
+                    for l in chunk:
+                        pt=game(mesh.vertices[mesh.loops[l].vertex_index].co)
+                        uv=mesh.uv_layers.active.data[l].uv
+                        data.append(struct.pack('<3h2H',*[round(c*10000) for c in pt],round(uv.x*65535),round((1-uv.y)*65535)))
+                    count+=1
+        key=name.encode()
+        f.write(bytes([len(key)])+key+struct.pack('<H',count)+b''.join(data))
+        report['groups'][name]={'objects':len(assemblies),'faces':count}
+report['polygons']=total_faces
+report['max_relative_uv_error']=round(max_error,7)
+report['nonmanifold_edges']=0
+report['overlapping_chart_bounds']=0
+(ART/'verification.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
+print('WORKSHOP',len(groups),'groups,',len(pieces),'closed components,',total_faces,'faces,',len(islands),'charts, atlas',SIZE,'UV error',max_error)
+# Assemble an editable, animated fitting layout. Linked repeats share the same UV map and geometry.
+scene.frame_end=61
+scene.render.fps=30
+def clone(name,original=False):
+    ob=bpy.data.objects[name]
+    if original: return ob
+    parent=ob.copy()
+    scene.collection.objects.link(parent)
+    parent.animation_data_clear()
+    for obj in groups[name]:
+        new=obj.copy()
+        scene.collection.objects.link(new); new.parent=parent
+    return parent
+def pose(x=0,y=0,z=0,yaw=0):
+    return Matrix.Translation(vec((x,y,z))) @ Matrix.Rotation(yaw,4,'Z')
+placed=set()
+def fit(name,fn):
+    obj=clone(name,name not in placed); placed.add(name)
+    if not callable(fn):
+        obj.matrix_world=fn
+        return
+    obj.rotation_mode='QUATERNION'
+    previous=None
+    for i in range(61):
+        m=fn(i*pi/30)
+        rot=m.to_quaternion()
+        if previous and previous.dot(rot)<0: rot.negate()
+        obj.location=m.to_translation()
+        obj.rotation_quaternion=rot
+        previous=rot
+        obj.keyframe_insert(data_path='location',frame=i+1)
+        obj.keyframe_insert(data_path='rotation_quaternion',frame=i+1)
+def rx(a): return Matrix.Rotation(a,4,'X')
+def rz(a): return Matrix.Rotation(a,4,'Y')
+def stroke(a): return (5-math.cos(a)-math.sqrt(15+math.cos(a)**2))/2
+for x,z,r in ((-2,-1,1),(2,-2,1),(4,-2,1)):
+    base=pose(x,0,z,r*pi/2)
+    fit('Drive',base)
+    fit('Wheel',lambda a:base@pose(0,.49,.302)@rz(a))
+    fit('Signal',base@pose(0,.82,.048))
+for x,z,r,tool in ((-1,0,1,'Press'),(2,-1,0,'Press'),(4,-1,0,'Shuttle')):
+    base=pose(x,0,z,r*pi/2)
+    fit('Ram',base)
+    fit('Signal',base@pose(.226,.962,-.19))
+    fit('Cam',lambda a:base@pose(0,.79,0)@rx(a))
+    fit('Link',lambda a:base@pose(0,.79+.135*math.cos(a),.135*math.sin(a))@rx(math.asin(.25*math.sin(a))))
+    fit('Slide',lambda a:base@pose(0,-.27*stroke(a)))
+    if tool=='Press': fit(tool,lambda a:base@pose(0,-.27*stroke(a)))
+    else: fit(tool,lambda a:base@pose(0,0,.42+.82*stroke(a)))
+for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt',0,2,0),
+                   ('Roller',-1,1,3),('Breaker',2,0,1),('Roller',3,0,1),('Roller',4,0,1),('Roller',4,1,0)]:
+    base=pose(x,0,z,r*pi/2)
+    fit('Signal',base@pose(.414,.457,.071 if name=='Feeder' else -.148))
+    fit(name,base)
+    if name in ('Feeder','Belt'): fit('GreenBelt' if name=='Belt' else 'RubberBelt',base)
+    for j in range(-2,3):
+        if name in ('Feeder','Belt'): continue
+        if abs(j)<2 and name in ('Platen','Breaker','Junction'): continue
+        fit('Drum',lambda a:base@pose(0,.385,j*.195)@rx(a*2+j*.9))
+    if name=='Feeder':
+        for sign in (-1,1): fit('Pinch',lambda a:base@pose(.219*sign,.554,-.254,sign*a*2))
+    if name=='Junction':
+        fit('Gate',lambda a:base@pose(0,.432,0,-stroke(a)*pi/2))
+        fit('Branch',base@pose(0,.467,0,-pi/2))
+fit('Shaft',pose(-2,0,0,pi/2))
+fit('Hub',lambda a:pose(-2,.345,0,pi/2)@rz(a))
+fit('Axle',lambda a:pose(-2,.345,0,pi/2)@rz(a))
+fit('Axle',lambda a:pose(-2,.345,0,pi)@rz(a))
+assert placed==set(groups)
+scene.frame_set(9)
+for area in bpy.context.screen.areas:
+    if area.type=='VIEW_3D':
+        space=area.spaces.active
+        space.shading.type='SOLID'
+        space.shading.color_type='TEXTURE'
+        space.overlay.show_overlays=False
+        space.region_3d.view_distance=7.5
+        space.region_3d.view_location=Vector((1,0,.45))
+        space.region_3d.view_rotation=Vector((-2.5,7,-5.5)).to_track_quat('-Z','Y')
+bpy.ops.wm.save_as_mainfile(filepath=str(ART/'OpenWorkshop.blend'),compress=True)

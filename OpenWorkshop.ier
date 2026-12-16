@@ -1,0 +1,44 @@
+<Recipes>
+  <Recipe Result="WorkshopBlock:0" ResultCount="1" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" c="stick" Description="[WorkshopDrive]">
+    " ab"
+    "cba"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:4" ResultCount="4" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" Description="[WorkshopShaft]">
+    " a "
+    "aba"
+    " a "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:8" ResultCount="4" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" c="planks" Description="[WorkshopRoller]">
+    "aaa"
+    "cbc"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:12" ResultCount="1" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopRam]">
+    "bcc"
+    "a b"
+    "baa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:16" ResultCount="1" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" Description="[WorkshopPlaten]">
+    "bbb"
+    "a a"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:20" ResultCount="1" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopBreaker]">
+    "bcb"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:24" ResultCount="2" RequiredHeatLevel="0" a="I-AluminumPlate" b="I-SteelGear" c="I-IronPlate" Description="[WorkshopJunction]">
+    " a "
+    "aba"
+    "ccc"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:28" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelGear" c="I-Rubber" Description="[WorkshopFeeder]">
+    "a a"
+    "cbc"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:32" ResultCount="4" RequiredHeatLevel="0" a="I-PlasticBar" b="I-Rubber" c="I-AluminumPlate" Description="[WorkshopBelt]">
+    "aaa"
+    "b b"
+    "ccc"
+  </Recipe>
+</Recipes>

@@ -1,0 +1,45 @@
+# 工业时代：反黑盒 · 美术与装配
+
+[装配源文件](OpenWorkshop.blend) · [UV 线框](UV.png) · [游戏图集](../Assets/Workshop/Metal.png) · [几何检查结果](verification.json) · [玩家视角](Operator.png) · [运动演示](Workshop.mp4)
+
+## 怎样确定风格
+
+用同一个宿主渲染器、同一相机和 15 级光照，依次画出 8 个《生存战争》方块、12 个工业时代 2 设备和新增部件。对照物包括铁块、箱子、活塞、铁门、压榨机、切碎机、机床、斯特林引擎、抓取机和高级粉碎机。复验程序保留在 [WorkshopPreview](../Tools/WorkshopPreview/Program.cs)。
+
+工业时代 2 主图集每格 32 像素。压榨机的 76、103 和 207 号格可以看到压低明度的折边、离边一两个像素的面板、少量点状紧固件和暗色开口。依此控制结构线的粗细和明暗。工坊图集独立绘制，采用每方块 64 个纹素，主接缝约 2 个纹素，细的磨损只在近处出现。
+
+实物参照用于确定部件的形状、分区和操作位置。照片及厂商贴图均未打入模组。
+
+- [博世力士乐的模块化装配线照片，第 1 至 2 页](https://apps.boschrexroth.com/DCUS/2023/09.22.TS5.Benefits/USA00098_2023-07_TS5_Benefits_Tech_Article_media.pdf)能看到银灰型材、暗色导向件和蓝色定位件。这里把机架留给灰阶，把固定的支路标记画成蓝底白箭头。
+- [Interroll 现场的辊道和转向机构](https://www.interroll.com/fileadmin/user_upload/banner-mcp.jpg)展示了金属滚筒和深色边轨。游戏里把输送面保持开放，沿边轨铺白色双箭头，玩家能从侧面跟着读方向。
+- [大陆集团对带体配方的说明](https://www.continental-industry.com/cl/en/innovation-stories/success-stories/conveyor-belt-materials)提到炭黑对强度、耐久和耐磨的作用。取料台用深色橡胶和夹持轮。[Habasit NVT-741 数据表](https://tdm.habasit.com/PDS/en-us/Conveyor%20belts/NVT-741-en-us.pdf)提供了深绿、哑光、塑料覆面的实际样本。游戏中把绿面分配给高速直送，颜色和速度的对应是本模组的设计选择。
+- [SCHMIDT 装配压机，第 6 页](https://www.schmidttechnology.de/wp-content/uploads/2024/01/SCHMIDT-Presses_en.pdf#page=6)可见浅灰承力机身、深色握柄和独立操作件。游戏压头保留了开口，从侧面能看清下模与坯料，手轮设一圈暗红色轮缘。
+
+## 玩家视角复查
+
+初版的亮色电机、圆脚和重复黄条抢走了工件的注意力。第二版采用灰色机壳，转入第一人称检查时，背景、锭和辊面又容易混在一起。最后一版采用深色导轨、两种连续带面和有区分度的砧面。直线与锯齿铭牌在侧面标出平砧和齿砧。压臂仅在靠近工件处保留窄警示条。
+
+复查用宿主默认的 80° 垂直视角。以 1.77 格高的角色为例，眼睛高度取身高的 0.875 倍。比较了操作侧、斜向几格外、压臂近处和正对整线四处。将侧箱和动力源移到背侧，避免它们挡住两条出口。画面中的原版箱子、墙、地板和工业时代 2 的引擎、锭、板都是预览器调用这些项目自身的绘制代码生成的。
+
+## 网格、UV 与动画
+
+1. [components.py](components.py) 按制造结构写截面。承力壳体放样，侧轨沿折弯截面挤出，手轮使用闭合轮缘与一体辐条，辊筒和轴肩沿车削轮廓旋转。齿砧从单条齿形截面生成。独立运动或独立装配的件保留各自网格。
+2. [build.py](build.py) 焊接相邻环的公共顶点，检查每条边的两个相邻面及方向，拒绝零面积和无体积的网格。平面保留实长，圆筒沿弦长展开，锥形过渡按斜高展开成环形扇区。两条皮带都有上行面、回程和包角，完整一圈 136 个纹素。
+3. [surfaces.py](surfaces.py) 排列独立 UV 岛，保留边距。按真实纹素大小画槽口、检修盖、毛面、拉丝、细小磨损及标识。每个运动组件单独做局部遮蔽采样，避免把压头的影子烘进需要移动的工件。带面沿传送方向额外保留一份重复纹理供运行时无缝移动。
+4. [export.py](export.py) 逐边比较 UV 长度和真实长度，误差超过 0.1% 就停止导出。报告记录 Blender 网格展开后的最大相对误差。游戏格式再把顶点量化到万分之一格、UV 量化到 16 位。非凸轮廓在导出时用 Blender 的三角剖分，源网格保留四边面和轮廓端盖。
+5. [游戏渲染](../WorkshopRenderer.cs) 从模拟状态读取相位、滑块行程、转盘角度和工件位置。Blender 文件的 61 帧演示可用于检查三种装配。实际游戏的速度和行程随驱动、负载和工件改变。
+
+## 重建
+
+在仓库根目录使用 Blender 5.0 的后台模式。运行脚本会更新本目录的装配、UV 检查图、验证结果以及 Assets 下的运行时文件。
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/build.py
+```
+
+按[搭建指南](../README.md)重建模组包并运行预览，再用以下命令导出图册和无声视频。图册需要 Pillow 和微软雅黑字体。
+
+```powershell
+python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py
+ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Workshop.mp4
+```

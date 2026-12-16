@@ -1,0 +1,71 @@
+using Engine;
+using TemplatesDatabase;
+
+namespace OpenWorkshop;
+
+/// <summary>Store only non-default stations. Terrain owns the part and its orientation.</summary>
+internal static class WorkshopState {
+    public static void Write(ValuesDictionary root, IEnumerable<Station> stations) {
+        ValuesDictionary records = new();
+        int count = 0;
+        foreach (Station s in stations) {
+            if (!s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
+                s.Ratio == Ratio.Direct && s.Winding == 0 && s.Speed == 0 && s.Turns == 0) continue;
+            ValuesDictionary data = new();
+            data.SetValue("Point", s.Position);
+            data.SetValue("Type", (int)s.Kind);
+            data.SetValue("Face", s.Face);
+            data.SetValue("Turns", s.Turns);
+            data.SetValue("Speed", s.Speed);
+            if (s.Kind == Part.Drive) {
+                data.SetValue("Wind", s.Winding);
+                data.SetValue("Open", s.Disengaged);
+                data.SetValue("Gear", (int)s.Ratio);
+            }
+            if (s.Kind == Part.Junction) {
+                data.SetValue("Filter", s.Sample);
+                data.SetValue("Flip", s.Mirrored);
+                data.SetValue("Next", s.Alternate);
+                data.SetValue("Angle", s.GateAngle);
+            }
+            if (s.Busy) {
+                data.SetValue("Item", s.Value);
+                data.SetValue("Count", s.Count);
+                data.SetValue("Strikes", s.Hits);
+                data.SetValue("In", s.Entry);
+                data.SetValue("Out", s.Exit);
+                data.SetValue("Travel", s.Travel);
+                data.SetValue("Released", s.Released);
+            }
+            records.SetValue((count++).ToString(), data);
+        }
+        root.SetValue("Stations", records);
+    }
+
+    public static IEnumerable<Station> Read(ValuesDictionary root) {
+        foreach (var pair in root.GetValue("Stations", new ValuesDictionary())) {
+            if (pair.Value is not ValuesDictionary data) continue;
+            int type = data.GetValue("Type", -1);
+            if (!Enum.IsDefined((Part)type)) continue;
+            var s = new Station(data.GetValue<Point3>("Point"), (Part)type, data.GetValue("Face", 0)) {
+                Turns = data.GetValue("Turns", 0f),
+                Speed = Math.Clamp(data.GetValue("Speed", 0f), 0, 3),
+                Winding = Math.Clamp(data.GetValue("Wind", 0f), 0, 18),
+                Disengaged = data.GetValue("Open", false),
+                Ratio = (Ratio)Math.Clamp(data.GetValue("Gear", 0), 0, 2),
+                Sample = data.GetValue("Filter", 0),
+                Mirrored = data.GetValue("Flip", false),
+                GateAngle = data.GetValue("Angle", 0f),
+                Alternate = data.GetValue("Next", false)
+            };
+            if (s.TryLoad(data.GetValue("Item", 0), data.GetValue("In", 0))) {
+                s.Count = Math.Max(1, data.GetValue("Count", 1));
+                s.Hits = Math.Max(0, data.GetValue("Strikes", 0));
+                s.Exit = data.GetValue("Out", s.Face) & 3;
+                s.Travel = Math.Clamp(data.GetValue("Travel", 0f), -0.5f, 0.5f);
+                s.Released = data.GetValue("Released", false);
+            }
+            yield return s;
+        }
+    }
+}

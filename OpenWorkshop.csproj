@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Tests/**/*.cs;Art/**/*.cs;Tools/**/*.cs" />
+    <PackageReference Include="SurvivalcraftAPI.Survivalcraft" Version="1.9.5.1" />
+    <ProjectReference Include="../../SCIENEW/SCIENEW.csproj" Private="false" ExcludeAssets="contentfiles" />
+    <ProjectReference Include="../../Dependencies/RecipaediaEX/RecipaediaEX.csproj" Private="false" ExcludeAssets="contentfiles" />
+    <InternalsVisibleTo Include="OpenWorkshop.Tests" />
+    <InternalsVisibleTo Include="WorkshopPreview" />
+  </ItemGroup>
+  <Target Name="PackWorkshop" AfterTargets="Build" Condition="'$(Configuration)' != 'Test'">
+    <ItemGroup>
+      <_Files Include="modinfo.json;icon.png;OpenWorkshop.csv;OpenWorkshop.xdb;OpenWorkshop.ier;Assets/**/*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(IntermediateOutputPath)scmod" />
+    <MakeDir Directories="$(IntermediateOutputPath)scmod" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(IntermediateOutputPath)scmod" />
+    <Copy SourceFiles="@(_Files)" DestinationFiles="@(_Files->'$(IntermediateOutputPath)scmod/%(Identity)')" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)scmod" DestinationFile="$(TargetDir)OpenWorkshop.scmod" Overwrite="true" />
+  </Target>
+</Project>

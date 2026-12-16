@@ -1,0 +1,10 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+.idea/
+*.user
+*.suo
+*.blend[0-9]*
+__pycache__/
+*.py[cod]
+TestResults/
