@@ -43,6 +43,14 @@
 - 直杆与接套使用无漆钢材，靠切面明暗与细微拉丝显示转动。两格之间的夹套由其中一格绘制一次。旋转的五辐飞轮和静止的轴承座分开建模。输出法兰用顶盖箭头及带螺孔的圆盘标明朝向。
 - 重新生成接法对照前，先运行普通和 `-Transmission` 两套预览，再运行下方的图册脚本。对照图来自模型在宿主渲染器中的正面和底面视角。
 
+## 墙面与吊装
+
+[双跨车间](Factory.png) · [安装细节](Mounts.png) · [连续镜头](Factory.mp4)
+
+底脚平面仍为模型局部 Y=0，局部正 Z 指向输出端。放置时使用支撑面的法向和机身箭头确定正交坐标系，绕方块中心转动。固定底座、动态接头、指示灯和选取框共用同一组变换。离合断开只分离内部轴爪，外侧轴头仍插在轴承里。
+
+车间预览从三个创造引擎取力。镜头先看全车间，再沿顶梁走到左侧立柱。第 132 帧断开左侧离合，第 222 帧接合。输出的静帧中，118 和 150 使用同一机位。顶梁回路另做断路测试，验证主轴从别的路径继续取力。
+
 ## 重建
 
 在仓库根目录使用 Blender 5.0 的后台模式。运行脚本会更新本目录的装配、UV 检查图、验证结果以及 Assets 下的运行时文件。
@@ -54,7 +62,9 @@ blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/bui
 按[搭建指南](../README.md)重建模组包并运行预览，再用以下命令导出图册和无声视频。图册需要 Pillow 和微软雅黑字体。
 
 ```powershell
+& ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Factory
 python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py
+ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Factory/frame-%03d.png -frames:v 336 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Factory.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Transmission/frame-%03d.png -frames:v 192 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Transmission.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Linkage/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Linkage.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Workshop.mp4

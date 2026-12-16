@@ -1,6 +1,6 @@
-param([Parameter(Mandatory=$true)][string]$GameDir, [switch]$LineShaft, [switch]$Transmission)
+param([Parameter(Mandatory=$true)][string]$GameDir, [switch]$LineShaft, [switch]$Transmission, [switch]$Factory, [switch]$Stills)
 $ErrorActionPreference = 'Stop'
-if ($LineShaft -and $Transmission) { throw 'Choose one preview fixture.' }
+if (([int]$LineShaft.IsPresent + [int]$Transmission.IsPresent + [int]$Factory.IsPresent) -gt 1) { throw 'Choose one preview fixture.' }
 $root = [IO.Path]::GetFullPath("$PSScriptRoot/../../../..")
 $package = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Debug/net10.0/OpenWorkshop.scmod")
 if (!(Test-Path -LiteralPath $package)) { throw 'Build OpenWorkshop in Debug first.' }
@@ -14,13 +14,16 @@ foreach ($file in 'Content.zip','glfw3.dll','openal32.dll','wrap_oal.dll','openx
 $out = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Preview")
 if ($LineShaft) { $out = Join-Path $out 'Linkage' }
 if ($Transmission) { $out = Join-Path $out 'Transmission' }
+if ($Factory) { $out = Join-Path $out 'Factory' }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $arguments = '"{0}" "{1}" "{2}"' -f $root,$package,$out
 if ($LineShaft) { $arguments += ' shaft' }
 if ($Transmission) { $arguments += ' transmission' }
+if ($Factory) { $arguments += ' factory' }
+if ($Stills -and $Factory) { $arguments += ' stills' }
 $process = Start-Process -FilePath (Join-Path $bin 'WorkshopPreview.exe') -ArgumentList $arguments -WorkingDirectory $bin -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out 'preview.log') -RedirectStandardError (Join-Path $out 'errors.log')
 $handle = $process.Handle
-if (!$process.WaitForExit(150000)) { throw "Preview is still running with PID $($process.Id)" }
+if (!$process.WaitForExit(300000)) { throw "Preview is still running with PID $($process.Id)" }
 $process.Refresh()
 Get-Content (Join-Path $out 'preview.log')
 Get-Content (Join-Path $out 'errors.log')

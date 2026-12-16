@@ -1,9 +1,9 @@
 {
   "OpenWorkshop": {
     "Drive": "Crank drive",
-    "DriveGuide": "Tap to wind for 6 s, up to 18 s. Connect an IE2 engine output for continuous drive. Crouch and tap for low, high, neutral and direct. Low gear gives more torque.",
+    "DriveGuide": "Mount on a floor, wall or ceiling. Tap to wind for 6 s, up to 18 s, or connect an engine. Crouch and tap empty-handed to shift gears, or hold an ingot while crouching to turn the base.",
     "Shaft": "Shaft coupling",
-    "ShaftGuide": "Tap the top to turn or a side to toggle the clutch. Crouch and tap for reduction, overdrive, six-way and direct. In six-way mode blue caps indicate unused ports. A connected port shows a rotating shaft.",
+    "ShaftGuide": "Mount on any face or extend a shaft. Tap the exposed face opposite the foot to rotate, or a side to toggle the clutch. Crouch and tap for reduction, overdrive, six-way and direct. Blue caps mark unused ports.",
     "Roller": "Roller deck",
     "RollerGuide": "Follows the arrow. Tap with stock to load, or with an empty hand to collect. Tap an empty deck to turn it. Aim a ram across the deck to push sideways.",
     "Ram": "Cam ram",
@@ -49,8 +49,8 @@
     "Flywheel": "Flywheel stand",
     "Outlet": "Power take-off",
     "RodGuide": "Extend from a shaft end or mount directly on an engine output. Only the ends transmit power. Tap to cycle X, Y and Z. Crouch and tap to inspect RPM and line load.",
-    "FlywheelGuide": "Fit in a horizontal shaft. The heavy rim smooths press strokes, starts more slowly and coasts longer. Tap to rotate.",
-    "OutletGuide": "Connect the shaft at the rear and point the arrow at an IE2 machine. Requires a running engine and at least 30 rpm. Hand and coasting power stay in the workshop.",
+    "FlywheelGuide": "Mount on any surface, including a wall for a vertical shaft. The heavy rim smooths press strokes, starts more slowly and coasts longer. Tap to rotate.",
+    "OutletGuide": "Mount on any face. Connect the shaft at the rear and point the arrow at an IE2 machine. Tap to turn. Requires a running engine and at least 30 rpm. Hand and coasting power stay in the workshop.",
     "NeedEngine": "Engine power required",
     "UnderSpeed": "Below 30 rpm take-off speed",
     "Load": "Line load",

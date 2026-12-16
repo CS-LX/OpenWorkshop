@@ -31,15 +31,38 @@ public sealed class WorkshopBlock : Block {
         int code = (Terrain.ExtractData(value) >> 2) & 15;
         return code <= (int)Part.Outlet ? (Part)code : Part.Roller;
     }
-    // An undirected rod needs three axes. Reuse its own two orientation bits, leaving
-    // the existing directional values and every legacy item id unchanged.
-    internal static int Face(int value) {
-        int code = Terrain.ExtractData(value) & 3;
-        return Kind(value) == Part.Rod ? code == 2 ? 4 : code & 1 : code;
+    // Bits 2..5 keep the saved part ID. Bits 0..1 turn in the mounting plane and
+    // bits 6..8 select the supporting surface. Zero in those high bits is still the floor.
+    internal static Mounting Frame(int value) {
+        int data = Terrain.ExtractData(value);
+        int turn = data & 3;
+        Part kind = Kind(value);
+        if (kind == Part.Rod) return Mounting.For(kind,turn == 2 ? 4 : turn & 1);
+        int surface = (data >> 6) & 7;
+        return new Mounting(kind.HasBase() && surface < 6 ? surface*4+turn : turn);
     }
-    internal static int Make(Part kind, int face = 0) {
-        int orientation = kind.Orientation(face);
-        return Terrain.MakeBlockValue(Index, 0, ((int)kind << 2) | (orientation == 4 ? 2 : orientation));
+    internal static int Face(int value) => Frame(value).Front;
+    internal static int Make(Part kind, int face = 0, int up = 4) => Make(kind,Mounting.For(kind,face,up));
+    internal static int Make(Part kind, Mounting frame) {
+        int orientation = kind == Part.Rod ? (frame.Front == 4 ? 2 : frame.Front & 1) :
+            (frame.Index & 3) | (kind.HasBase() ? (frame.Index >> 2) << 6 : 0);
+        return Terrain.MakeBlockValue(Index,0,((int)kind << 2) | orientation);
+    }
+
+    static readonly BoundingBox[][] DriveBoxes = MountedBoxes(Drive);
+    static readonly BoundingBox[][] ShaftBoxes = MountedBoxes(Shaft);
+    static readonly BoundingBox[][] RotaryBoxes = MountedBoxes(Rotary);
+    static BoundingBox[][] MountedBoxes(BoundingBox[] source) {
+        return Enumerable.Range(0,Mounting.Count).Select(i => {
+            Vector3 centre = new(.5f,0,.5f);
+            var matrix = new Mounting(i).Basis;
+            return source.Select(box => {
+                // Signed permutations map opposite corners to opposite corners.
+                var a = Vector3.Transform(box.Min-centre,matrix)+centre;
+                var b = Vector3.Transform(box.Max-centre,matrix)+centre;
+                return new BoundingBox(Vector3.Min(a,b),Vector3.Max(a,b));
+            }).ToArray();
+        }).ToArray();
     }
     internal static string Label(string key) => LanguageControl.Get("OpenWorkshop", key);
 
@@ -64,9 +87,9 @@ public sealed class WorkshopBlock : Block {
         drops.Add(new BlockDropValue { Value = Make(Kind(oldValue)), Count = 1 });
     }
     public override BoundingBox[] GetCustomCollisionBoxes(SubsystemTerrain terrain, int value) => Kind(value) switch {
-        Part.Drive => Drive, Part.Shaft => Shaft, Part.Ram => Head,
+        Part.Drive => DriveBoxes[Frame(value).Index], Part.Shaft => ShaftBoxes[Frame(value).Index], Part.Ram => Head,
         Part.Rod => Face(value) switch { 1 => RodX, 4 => RodY, _ => RodZ },
-        Part.Flywheel or Part.Outlet => Rotary, _ => Table
+        Part.Flywheel or Part.Outlet => RotaryBoxes[Frame(value).Index], _ => Table
     };
     public override BoundingBox[] GetCustomInteractionBoxes(SubsystemTerrain terrain, int value) =>
         GetCustomCollisionBoxes(terrain, value);
@@ -74,25 +97,51 @@ public sealed class WorkshopBlock : Block {
     public override BlockPlacementData GetPlacementValue(SubsystemTerrain terrain, ComponentMiner miner, int value,
         TerrainRaycastResult raycast) {
         Vector3 view = miner.ComponentCreature.ComponentCreatureModel.EyeRotation.GetForwardVector();
-        int face = Math.Abs(view.X) > Math.Abs(view.Z) ? view.X > 0 ? 1 : 3 : view.Z > 0 ? 0 : 2;
-        // A shaft placed against a machine points away from that mounting face, even
-        // when the player is standing to the side. Floor placement follows the view.
-        Part kind = Kind(value);
+        var p = raycast.CellFace.Point;
+        int target = terrain.Terrain.GetCellValue(p.X,p.Y,p.Z);
         int hit = raycast.CellFace.Face;
-        if (kind is Part.Rod or Part.Shaft or Part.Flywheel or Part.Outlet) {
-            Point3 p = raycast.CellFace.Point;
-            int mount = Terrain.ExtractContents(terrain.Terrain.GetCellValue(p.X, p.Y, p.Z));
-            if (kind == Part.Rod && (hit < 4 || mount == Index || mount == BaseDeviceBlock.Index))
-                face = hit;
-            else if (hit < 4 && mount == Index) face = hit;
-            else if (hit < 4 && kind == Part.Outlet && mount == BaseDeviceBlock.Index) face = Layout.Opposite(hit);
+        var kind = Kind(value);
+        bool flush = miner.ComponentCreature.ComponentBody.IsCrouching;
+        int support = 4;
+        if (kind.HasBase() && !flush && Terrain.ExtractContents(target) == Index) {
+            var next = p + Layout.Steps[hit];
+            // When extending a bare rod, favour a wall or roof actually touching the new foot.
+            foreach (int normal in SupportOrder) {
+                if (normal == hit || normal == Layout.Opposite(hit)) continue;
+                var q = next - Layout.Steps[normal];
+                int at = terrain.Terrain.GetCellValue(q.X,q.Y,q.Z);
+                if (Terrain.ExtractContents(at) != Index && BlocksManager.Blocks[Terrain.ExtractContents(at)].IsCollidable_(at)) {
+                    support = normal;
+                    break;
+                }
+            }
         }
-        return new BlockPlacementData { Value = Make(Kind(value), face), CellFace = raycast.CellFace };
+        return new BlockPlacementData {
+            Value = Placement(kind,hit,view,target,flush,support), CellFace = raycast.CellFace
+        };
+    }
+
+    static readonly int[] SupportOrder = [4,5,0,1,2,3];
+    internal static int Placement(Part kind,int hit,Vector3 view,int target,bool flush,int support = 4) {
+        int block = Terrain.ExtractContents(target);
+        int horizontal = Mounting.OnSurface(4,view).Front;
+        if (kind == Part.Rod)
+            return Make(kind,hit < 4 || block == Index || block == BaseDeviceBlock.Index ? hit : horizontal);
+        if (!kind.HasBase()) return Make(kind,horizontal);
+        if (!flush && (block == Index || (block == BaseDeviceBlock.Index && kind == Part.Outlet))) {
+            int forward = block == Index ? hit : Layout.Opposite(hit);
+            if (block == Index && Kind(target).HasBase()) {
+                int inherited = Frame(target).Up;
+                if (inherited != hit && inherited != Layout.Opposite(hit)) support = inherited;
+            }
+            return Make(kind,forward,support);
+        }
+        return Make(kind,Mounting.OnSurface(hit,view));
     }
 
     public override void GenerateTerrainVertices(BlockGeometryGenerator generator, TerrainGeometry geometry,
         int value, int x, int y, int z) {
-        generator.GenerateShadedMeshVertices(this, x, y, z, WorkshopMeshes.Body(Kind(value), Face(value)), Color.White,
+        generator.GenerateShadedMeshVertices(this, x, y, z, WorkshopMeshes.Body(Kind(value), Frame(value)), Color.White,
             null, null, geometry.GetGeometry(WorkshopMeshes.Skin).SubsetOpaque);
     }
     public override void DrawBlock(PrimitivesRenderer3D renderer, int value, Color color, float size,

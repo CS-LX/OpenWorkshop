@@ -10,16 +10,13 @@ internal static class WorkshopMeshes {
     readonly record struct Facet(int Start, int Length, Vector3 Normal);
     static readonly Dictionary<string, List<Facet>> Facets = [];
     static readonly Dictionary<string, List<(int Index,float U)>> Tracks = [];
-    static readonly BlockMesh[,] Bodies = new BlockMesh[Enum.GetValues<Part>().Length, 5];
+    static readonly BlockMesh[,] Bodies = new BlockMesh[Enum.GetValues<Part>().Length, Mounting.Count];
     static readonly BlockMesh[] Icons = new BlockMesh[Enum.GetValues<Part>().Length];
     public static Texture2D Skin { get; private set; } = null!;
-    public static BlockMesh Body(Part kind, int face) => Bodies[(int)kind, face];
+    public static BlockMesh Body(Part kind, Mounting frame) => Bodies[(int)kind,frame.Index];
     public static BlockMesh Icon(Part kind) => Icons[(int)kind];
     public static BlockMesh Get(string part) => Parts[part];
-    // Vertical bars pivot about the shaft centre, not the bottom of the cell.
-    public static Matrix Basis(int face) => face == 4
-        ? Matrix.CreateTranslation(0,-Layout.AxisHeight,0) * Matrix.CreateRotationX(-MathF.PI/2) * Matrix.CreateTranslation(0,.5f,0)
-        : Matrix.CreateRotationY(face * MathF.PI / 2);
+    public static Matrix Basis(int face) => face == 4 ? Mounting.For(Part.Rod,4).Basis : new Mounting(face & 3).Basis;
     public static void Read(Stream source) {
         using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, true);
         if (new string(reader.ReadChars(4)) != "OW03") throw new InvalidDataException("Unsupported workshop model.");
@@ -87,11 +84,11 @@ internal static class WorkshopMeshes {
     public static void Initialize() {
         Skin = ContentManager.Get<Texture2D>("Workshop/Metal");
         foreach (Part kind in Enum.GetValues<Part>()) {
-            for (int face = 0; face < (kind == Part.Rod ? 5 : 4); face++) {
+            foreach (var frame in Mounting.All(kind)) {
                 BlockMesh body = new();
-                body.AppendBlockMesh(Lit(kind.ToString(), Basis(face)));
-                body.TransformPositions(Basis(face) * Matrix.CreateTranslation(.5f, 0, .5f));
-                Bodies[(int)kind, face] = body;
+                body.AppendBlockMesh(Lit(kind.ToString(),frame.Basis));
+                body.TransformPositions(frame.Basis * Matrix.CreateTranslation(.5f,0,.5f));
+                Bodies[(int)kind,frame.Index] = body;
             }
             BlockMesh icon = new();
             icon.AppendBlockMesh(Lit(kind.ToString(), Matrix.Identity));
@@ -119,7 +116,7 @@ internal static class Motion {
         float a = s.Phase * MathF.Tau;
         switch (s.Kind) {
             case Part.Drive:
-                parts.Add(new("Wheel", Matrix.CreateRotationZ(s.Face < 2 ? -a : a) * Move(0, Layout.AxisHeight, .302f)));
+                parts.Add(new("Wheel", Matrix.CreateRotationZ(Spin(s.Face)*a) * Move(0, Layout.AxisHeight, .302f)));
                 break;
             case Part.Rod:
                 Matrix bar = Matrix.CreateRotationZ(-a) * Move(0,Layout.AxisHeight,0);
@@ -130,23 +127,23 @@ internal static class Motion {
                     parts.Add(new("Ferrule", Move(0,0,.5f) * bar));
                 return;
             case Part.Flywheel:
-                parts.Add(new("Rotor", Matrix.CreateRotationZ(s.Face < 2 ? -a : a) * Move(0,Layout.AxisHeight,0)));
+                parts.Add(new("Rotor", Matrix.CreateRotationZ(Spin(s.Face)*a) * Move(0,Layout.AxisHeight,0)));
                 break;
             case Part.Outlet:
-                parts.Add(new("OutputKey", Matrix.CreateRotationZ(s.Face < 2 ? -a : a) * Move(0,Layout.AxisHeight,0)));
+                parts.Add(new("OutputKey", Matrix.CreateRotationZ(Spin(s.Face)*a) * Move(0,Layout.AxisHeight,0)));
                 break;
             case Part.Shaft:
                 if (s.Coupling == Coupling.Distributor) {
                     parts.Add(new("Manifold", Move(0,Layout.AxisHeight,0)));
                     for (int port = 0; port < 6; port++) {
-                        Matrix mount = Mount(port,s.Face);
+                        Matrix mount = Mount(s.Frame.LocalPort(port));
                         parts.Add(new("Socket",mount));
-                        if (!s.HasPort(port)) parts.Add(new("Blank",mount));
+                        if (!s.HasFitting(port)) parts.Add(new("Blank",mount));
                     }
                     break;
                 }
                 parts.Add(new("BearingPair",Matrix.Identity));
-                float spin = s.Face < 2 ? -MathF.Tau : MathF.Tau;
+                float spin = Spin(s.Face)*MathF.Tau;
                 float gap = s.Coupling == Coupling.Neutral ? .047f : 0;
                 Matrix input = Matrix.CreateRotationZ(spin * s.Phase);
                 Matrix output = Matrix.CreateRotationZ(spin * s.OutputPhase);
@@ -189,20 +186,21 @@ internal static class Motion {
         }
         if (line == null) return;
         for (int port = 0; port < 6; port++) {
-            if (!s.HasPort(port)) continue;
+            if (!s.HasFitting(port)) continue;
             // A machine's socket fills the space between its casting and the shaft end.
             if (!s.Kind.IsRotor() && line.At(s.Position + Layout.Steps[port])?.Kind.IsRotor() != true) continue;
             float phase = s.Kind == Part.Shaft && port == s.Face ? s.OutputPhase : s.Phase;
-            float angle = phase * (port is 2 or 3 or 5 ? MathF.Tau : -MathF.Tau);
-            Matrix mount = Mount(port, s.Face);
+            float angle = phase * Spin(port) * MathF.Tau;
+            Matrix mount = Mount(s.Frame.LocalPort(port));
             bool shortInput = port < 4 && s.Kind.IsTable();
             if (shortInput) parts.Add(new("TableBearing", mount));
             parts.Add(new(shortInput ? "TableStub" : "Axle", Matrix.CreateRotationZ(angle) * mount));
         }
     }
 
-    static Matrix Mount(int port, int face) {
-        Matrix aim = port < 4 ? BasisFor(port - face) :
+    static float Spin(int face) => face is 2 or 3 or 5 ? 1 : -1;
+    static Matrix Mount(int port) {
+        Matrix aim = port < 4 ? BasisFor(port) :
             Matrix.CreateRotationX(port == 4 ? -MathF.PI / 2 : MathF.PI / 2);
         return aim * Move(0,Layout.AxisHeight,0);
     }

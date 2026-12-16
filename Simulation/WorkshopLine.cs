@@ -34,9 +34,9 @@ internal sealed class WorkshopLine(ILineWorld world) {
         return removed;
     }
 
-    public void Rotate(Station station, int face) {
+    public void Rotate(Station station, int face, int? up = null) {
         if (station.Kind == Part.Outlet) world.SetOutlet(station, false);
-        station.Turn(face);
+        station.Turn(face,up);
         if (station.Kind == Part.Outlet) world.SetOutlet(station, true);
         m_dirty = true;
     }
@@ -106,10 +106,19 @@ internal sealed class WorkshopLine(ILineWorld world) {
         var seen = new HashSet<Point3>();
         var queue = new Queue<Station>();
         foreach (Station node in m_cells.Values) {
-            node.Ports = 0;
+            node.Ports = node.FreePorts = 0;
             if (node.Coupling == Coupling.Neutral) m_open.Add(node);
             if (node.Kind == Part.Ram && !m_heads.TryAdd(node.Forward, node)) m_conflicts.Add(node.Forward);
             if (node.Kind.IsTable()) m_beds.Add(node);
+        }
+        // The clutch separates its jaws inside the bearing. Leave the external
+        // shafts seated on both machines, even though the trains are independent.
+        foreach (var open in m_open) {
+            int rear = Layout.Opposite(open.Face);
+            if (At(open.Forward) is not { } far ||
+                !(far.Accepts(rear) || far.Coupling == Coupling.Neutral && far.Face == rear)) continue;
+            open.FreePorts |= 1 << open.Face;
+            far.FreePorts |= 1 << rear;
         }
         JoinBelts();
         // A common speed coordinate is measured at the drive. Each port contributes a
@@ -160,7 +169,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
         // coast or be driven by a second motor. No torque crosses the air gap.
         foreach (Station s in m_open) {
             Station? far = At(s.Forward);
-            int port = s.Face ^ 2;
+            int port = Layout.Opposite(s.Face);
             s.FreeSpeed = far == null || !far.Accepts(port) ? 0 :
                 far.Kind == Part.Shaft && far.Face == port ? far.OutputSpeed : far.Speed;
             s.FreePhase = (s.FreePhase + s.FreeSpeed * Step) % 1;

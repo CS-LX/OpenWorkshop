@@ -57,3 +57,26 @@ if (fixture/'all-ports.png').exists():
         d.text((x+256,y+400),caption,font=font(20),fill=muted,anchor='mt')
     board.save(root/'Art'/'Coupling.png',optimize=True)
     Image.open(fixture/'frame-145.png').save(root/'Art'/'Transmission.png',optimize=True)
+
+# These views use exactly the same parts, UVs and transforms as the playable block.
+factory=source/'Factory'
+if (factory/'frame-150.png').exists() and (factory/'frame-118.png').exists():
+    Image.open(factory/'inside.png').save(root/'Art'/'Factory.png',optimize=True)
+    board=Image.new('RGB',(1376,1112),bg)
+    d=ImageDraw.Draw(board)
+    d.text((30,20),'工业时代  /  反黑盒',font=font(23,True),fill=accent)
+    d.text((29,55),'从顶梁到立柱',font=font(38,True),fill=white)
+    d.text((1344,93),'双跨车间    /    106 件工坊部件',font=font(22),fill=muted,anchor='rs')
+    views=[('overhead','01   顶梁吊装','底脚向上，轴线沿顶梁延伸'),
+           ('wall','02   墙面分动','横轴在分动箱处接入竖轴'),
+           ('frame-118','03   离合接合','轴爪咬合，带动下方冲头'),
+           ('frame-150','04   离合断开','轴爪分开，外侧接头仍留在轴承里')]
+    for i,(name,title,caption) in enumerate(views):
+        x,y=28+(i%2)*672,125+(i//2)*490
+        d.rectangle((x,y,x+647,y+466),fill=card)
+        im=Image.open(factory/(name+'.png')).convert('RGB')
+        if i>=2: im=im.crop((192,120,960,600))
+        board.paste(im.resize((648,405),Image.Resampling.LANCZOS),(x,y))
+        d.text((x+16,y+434),title,font=font(25,True),fill=white,anchor='lm')
+        d.text((x+628,y+435),caption,font=font(21),fill=muted,anchor='rm')
+    board.save(root/'Art'/'Mounts.png',optimize=True)

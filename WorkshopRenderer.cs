@@ -22,7 +22,7 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             m_env.Light = terrain.Terrain.GetCellLightFast(p.X, p.Y, p.Z);
             m_env.Humidity = terrain.Terrain.GetHumidity(p.X, p.Z);
             m_env.Temperature = terrain.Terrain.GetTemperature(p.X, p.Z);
-            Matrix world = WorkshopMeshes.Basis(s.Face) * Matrix.CreateTranslation(center);
+            Matrix world = s.Frame.Basis * Matrix.CreateTranslation(center);
             DrawMoving(m_batch, s, line, world, m_env, m_poses);
             if (s.Busy) DrawItem(m_batch, s, line, m_env);
         }

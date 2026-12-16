@@ -15,6 +15,7 @@ internal static class WorkshopState {
             data.SetValue("Point", s.Position);
             data.SetValue("Type", (int)s.Kind);
             data.SetValue("Face", s.Face);
+            if (s.Kind.HasBase() && s.Frame.Up != 4) data.SetValue("MountNormal", s.Frame.Up);
             data.SetValue("Turns", s.Turns);
             data.SetValue("Speed", s.Speed);
             if (s.Kind == Part.Shaft) {
@@ -54,7 +55,8 @@ internal static class WorkshopState {
             if (pair.Value is not ValuesDictionary data) continue;
             int type = data.GetValue("Type", -1);
             if (!Enum.IsDefined((Part)type)) continue;
-            var s = new Station(data.GetValue<Point3>("Point"), (Part)type, data.GetValue("Face", 0)) {
+            var s = new Station(data.GetValue<Point3>("Point"), (Part)type, data.GetValue("Face", 0),
+                data.GetValue("MountNormal", 4)) {
                 Turns = data.GetValue("Turns", 0f),
                 Speed = Math.Clamp(data.GetValue("Speed", 0f), 0, DriveTrain.MaxSpeed),
                 Coupling = (Part)type == Part.Shaft

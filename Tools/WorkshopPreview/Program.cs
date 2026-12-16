@@ -107,6 +107,7 @@ void Verify() {
         throw new Exception("IE2 production match failed.");
     Console.WriteLine("PASS 12 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
     if (args.Length > 3 && args[3] == "transmission") TransmissionPreview.Run(output,steel);
+    else if (args.Length > 3 && args[3] == "factory") FactoryPreview.Run(output,steel,args.Contains("stills"));
     else Render(block, steel);
 }
 
@@ -175,6 +176,40 @@ void VerifyWeb(WorkshopLine line) {
         throw new Exception($"Open conveyor seam: {pairs} pairs, {edges.Count} unpaired corners, {bends} bends and {pulleys} pulleys");
 }
 
+void VerifyMounts(WorkshopBlock block,BlockGeometryGenerator generator) {
+    int tested = 0;
+    foreach (int value in block.GetCreativeValues()) {
+        Part kind = WorkshopBlock.Kind(value);
+        foreach (var frame in Mounting.All(kind)) {
+            int oriented = WorkshopBlock.Make(kind,frame);
+            if (WorkshopBlock.Kind(oriented) != kind || WorkshopBlock.Frame(oriented) != frame)
+                throw new Exception("Lost block orientation");
+            using var geometry = new TerrainGeometry(WorkshopMeshes.Skin);
+            block.GenerateTerrainVertices(generator,geometry,oriented,8,8,8);
+            if (geometry.Subsets.Sum(s => s.Vertices.Count) < 100) throw new Exception("Empty terrain body");
+            if (kind.HasBase()) {
+                var normal = new Vector3(Layout.Steps[frame.Up]);
+                var mesh = WorkshopMeshes.Body(kind,frame);
+                float closest = 1;
+                for (int n=0;n<mesh.Vertices.Count;n++) {
+                    var p = mesh.Vertices.Array[n].Position;
+                    float height = Vector3.Dot(p-new Vector3(.5f),normal)+.5f;
+                    closest = Math.Min(closest,height);
+                    if (height < -.0001f || height > 1.0001f)
+                        throw new Exception($"{kind} crosses its supporting surface");
+                }
+                var boxes = block.GetCustomInteractionBoxes(null!,oriented);
+                var corner = normal.X+normal.Y+normal.Z > 0 ? boxes[0].Min : boxes[0].Max;
+                float foot = Vector3.Dot(corner-new Vector3(.5f),normal)+.5f;
+                if (Math.Abs(closest)>.0001f || Math.Abs(foot)>.0001f)
+                    throw new Exception($"Floating foot or selection box on {kind} mounting {frame.Index}");
+            }
+            tested++;
+        }
+    }
+    Console.WriteLine($"PASS terrain meshing at all {tested} orientations");
+}
+
 void Render(WorkshopBlock block, int stock) {
     var world = new Demo(stock, linked);
     var line = new WorkshopLine(world);
@@ -208,20 +243,8 @@ void Render(WorkshopBlock block, int stock) {
             for (int z = 2; z < 14; z++)
                 terrain.SetCellValueFast(x, y, z, Terrain.MakeBlockValue(0, 15, 0));
     foreach (var s in line.Stations)
-        terrain.SetCellValueFast(s.Position.X,8,s.Position.Z,Terrain.ReplaceLight(WorkshopBlock.Make(s.Kind,s.Face),15));
-    foreach (int value in block.GetCreativeValues()) {
-        Part kind = WorkshopBlock.Kind(value);
-        int[] faces = kind == Part.Rod ? [0,1,4] : [0,1,2,3];
-        foreach (int face in faces) {
-            int oriented = WorkshopBlock.Make(kind,face);
-            if (WorkshopBlock.Kind(oriented) != kind || WorkshopBlock.Face(oriented) != face)
-                throw new Exception("Lost block orientation");
-            using var geometry = new TerrainGeometry(WorkshopMeshes.Skin);
-            block.GenerateTerrainVertices(generator, geometry, WorkshopBlock.Make(WorkshopBlock.Kind(value),face), 8, 8, 8);
-            if (geometry.Subsets.Sum(s => s.Vertices.Count) < 100) throw new Exception("Empty terrain body");
-        }
-    }
-    Console.WriteLine("PASS terrain meshing at all 47 orientations");
+        terrain.SetCellValueFast(s.Position.X,8,s.Position.Z,Terrain.ReplaceLight(WorkshopBlock.Make(s.Kind,s.Frame),15));
+    VerifyMounts(block,generator);
     const int w = 960, h = 640;
     using var target = new RenderTarget2D(w, h, 1, ColorFormat.Rgba8888, DepthFormat.Depth24Stencil8);
     Display.RenderTarget = target;
@@ -316,8 +339,8 @@ void Render(WorkshopBlock block, int stock) {
         DrawSceneBlock(DevicesBlockManager.GetDeviceValue("CreativeEngineDevice",1),linked ? 3 : 6,8,linked ? 8 : 6,Color.White);
         foreach (Station s in line.Stations) {
             Matrix origin = Matrix.CreateTranslation(new Vector3(s.Position));
-            BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Body(s.Kind,s.Face), WorkshopMeshes.Skin, Color.White, 1, ref origin, env);
-            var placement = WorkshopMeshes.Basis(s.Face) * Matrix.CreateTranslation(new Vector3(s.Position)+new Vector3(.5f,0,.5f));
+            BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Body(s.Kind,s.Frame), WorkshopMeshes.Skin, Color.White, 1, ref origin, env);
+            var placement = s.Frame.Basis * Matrix.CreateTranslation(new Vector3(s.Position)+new Vector3(.5f,0,.5f));
             WorkshopRenderer.DrawMoving(batch, s, line, placement, env, poses);
             if (s.Busy) WorkshopRenderer.DrawItem(batch, s, line, env);
         }

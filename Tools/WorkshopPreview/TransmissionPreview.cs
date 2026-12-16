@@ -64,8 +64,8 @@ internal sealed class TransmissionPreview : ILineWorld {
         m_env.BillboardDirection = -Vector3.Normalize(eye);
         foreach (Station s in line.Stations) {
             Matrix origin = Matrix.CreateTranslation(new Vector3(s.Position));
-            BlocksManager.DrawMeshBlock(m_batch, WorkshopMeshes.Body(s.Kind,s.Face), WorkshopMeshes.Skin, Color.White, 1, ref origin,m_env);
-            Matrix placement = WorkshopMeshes.Basis(s.Face) * Matrix.CreateTranslation(new Vector3(s.Position)+new Vector3(.5f,0,.5f));
+            BlocksManager.DrawMeshBlock(m_batch, WorkshopMeshes.Body(s.Kind,s.Frame), WorkshopMeshes.Skin, Color.White, 1, ref origin,m_env);
+            Matrix placement = s.Frame.Basis * Matrix.CreateTranslation(new Vector3(s.Position)+new Vector3(.5f,0,.5f));
             WorkshopRenderer.DrawMoving(m_batch,s,line,placement,m_env,m_poses);
             if (s.Busy) WorkshopRenderer.DrawItem(m_batch,s,line,m_env);
         }
@@ -90,7 +90,7 @@ internal sealed class TransmissionPreview : ILineWorld {
             Motion.PoseParts(s,null,parts);
             var bar = parts.Single(p => p.Name == "RodBar");
             Matrix pose = bar.Matrix * WorkshopMeshes.Basis(axis) * Matrix.CreateTranslation(.5f,0,.5f);
-            Check(WorkshopMeshes.Body(Part.Rod,axis),Matrix.Identity,0);
+            Check(WorkshopMeshes.Body(Part.Rod,s.Frame),Matrix.Identity,0);
             foreach (int side in new[] {-1,1}) Check(WorkshopMeshes.Get(bar.Name),pose,side);
             void Check(BlockMesh mesh, Matrix transform, int side) {
                 var min = new Vector3(float.MaxValue);

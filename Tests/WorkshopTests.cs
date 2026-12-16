@@ -777,4 +777,155 @@ public sealed class WorkshopTests {
         y.Run(150);
         Assert.Equal(speed,one.Speed,4);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void ABaseLandsOnThePickedSurfaceAndTurnsInItsPlane(int up) {
+        var normal = new Vector3(Layout.Steps[up]);
+        var centre = Vector3.UnitY*.5f;
+        int cases = 0;
+        foreach (Part kind in new[] { Part.Drive,Part.Shaft,Part.Flywheel,Part.Outlet }) {
+            foreach (var pose in Mounting.All(kind).Where(p=>p.Up==up)) {
+                var front = new Vector3(Layout.Steps[pose.Front]);
+                int value = WorkshopBlock.Placement(kind,up,front-normal,0,false);
+                Assert.Equal(kind,WorkshopBlock.Kind(value));
+                Assert.Equal(pose,WorkshopBlock.Frame(value));
+                Assert.Equal(0,Vector3.Dot(front,normal));
+                Assert.Equal(centre-normal*.5f,Vector3.Transform(Vector3.Zero,pose.Basis));
+                Assert.Equal(centre,Vector3.Transform(centre,pose.Basis));
+                Assert.Equal(front,Vector3.TransformNormal(Vector3.UnitZ,pose.Basis));
+                Assert.Equal(Vector3.Cross(normal,front),Vector3.TransformNormal(Vector3.UnitX,pose.Basis));
+                Assert.Equal(pose,pose.Next.Next.Next.Next);
+                Assert.NotEqual(pose,pose.Next);
+                Assert.Equal(up,pose.Next.Up);
+                Assert.Equal(4,pose.LocalPort(up));
+                Assert.Equal(0,pose.LocalPort(pose.Front));
+                if (up==4) Assert.Equal(((int)kind<<2)|pose.Front,Game.Terrain.ExtractData(value));
+                int forced = WorkshopBlock.Placement(kind,up,front,WorkshopBlock.Make(Part.Rod),true);
+                Assert.Equal(pose,WorkshopBlock.Frame(forced));
+                int extension = WorkshopBlock.Placement(kind,pose.Front,normal,value,false);
+                Assert.Equal(pose,WorkshopBlock.Frame(extension));
+                cases++;
+            }
+        }
+        Assert.Equal(16,cases);
+    }
+
+    [Fact] public void OldBlockValuesAndIdleMountsRoundTripWithoutChangingKinds() {
+        foreach (var kind in Enum.GetValues<Part>()) {
+            Assert.Equal((int)kind<<2,Game.Terrain.ExtractData(WorkshopBlock.Make(kind)));
+            foreach (var frame in Mounting.All(kind)) {
+                int value = WorkshopBlock.Make(kind,frame);
+                Assert.Equal(kind,WorkshopBlock.Kind(value));
+                Assert.Equal(frame,WorkshopBlock.Frame(value));
+            }
+        }
+        int rod = WorkshopBlock.Make(Part.Rod,4);
+        Assert.Equal(38,Game.Terrain.ExtractData(rod));
+        var up = WorkshopBlock.Frame(WorkshopBlock.Placement(Part.Shaft,4,Vector3.UnitX,rod,false,1));
+        Assert.Equal(1,up.Up);
+        Assert.Equal(4,up.Front);
+    }
+
+    [Theory]
+    [InlineData(0,4)]
+    [InlineData(1,5)]
+    [InlineData(2,4)]
+    [InlineData(3,5)]
+    [InlineData(5,1)]
+    [InlineData(4,2)]
+    public void WallGearboxTransfersRealLoadAndRestoresItsMountAndOutput(int normal,int face) {
+        var y = new Yard { Motor=false };
+        var delta = Layout.Steps[face];
+        var origin = new Point3(5,5,5);
+        Station Put(Part kind,int at) {
+            var s=new Station(origin+delta*at,kind,face,normal);
+            y.Line.Add(s);
+            return s;
+        }
+        var input=Put(Part.Rod,-1);
+        var gear=Put(Part.Shaft,0);
+        var flywheel=Put(Part.Flywheel,1);
+        var output=Put(Part.Outlet,2);
+        y.PoweredFaces.Add((input.Position,Layout.Opposite(face)));
+        y.Line.SetCoupling(gear,Coupling.Reduce);
+        y.Run(480);
+        Assert.True(input.Speed>1);
+        Assert.Equal(input.Speed*.5f,flywheel.Speed,4);
+        Assert.Equal(flywheel.Speed,output.Speed);
+        Assert.True(output.Delivering);
+        Assert.True(y.Outlets.ContainsKey((output.Position,face)));
+        var root = new TemplatesDatabase.ValuesDictionary();
+        WorkshopState.Write(root,y.Line.Stations);
+        var loaded = new Yard { Motor=false };
+        foreach (var s in WorkshopState.Read(root)) {
+            Assert.Equal(y.Line.At(s.Position)!.Frame,s.Frame);
+            loaded.Line.Add(s);
+        }
+        loaded.PoweredFaces.UnionWith(y.PoweredFaces);
+        loaded.Run(1);
+        Assert.True(loaded.Line.At(output.Position)!.Delivering);
+        y.Line.ToggleClutch(gear);
+        y.Run(1);
+        Assert.True(gear.Speed>0);
+        Assert.False(output.Delivering);
+        Assert.Equal(flywheel.Speed,gear.FreeSpeed);
+        Assert.False(gear.HasPort(face));
+        Assert.True(gear.HasFitting(face));
+        Assert.True(flywheel.HasFitting(Layout.Opposite(face)));
+        List<Pose> disconnected = [];
+        Motion.PoseParts(gear,y.Line,disconnected);
+        Assert.Equal(2,disconnected.Count(p=>p.Name=="Axle"));
+        y.Line.ToggleClutch(gear);
+        y.Run(250);
+        Assert.True(output.Delivering);
+        var turned = output.Frame.Next;
+        y.Line.Rotate(output,turned.Front,turned.Up);
+        y.Run(1);
+        Assert.False(output.Delivering);
+        Assert.False(y.Outlets.ContainsKey((output.Position,face)));
+        Assert.True(y.Outlets.ContainsKey((output.Position,turned.Front)));
+    }
+
+    [Fact] public void SixWaySocketsStayOnWorldAxesWithEveryMountAndRoll() {
+        foreach (var frame in Mounting.All(Part.Shaft)) {
+            var y = new Yard { Motor=false };
+            var box = new Station(default,Part.Shaft,frame.Front,frame.Up);
+            y.Line.Add(box);
+            y.Line.SetCoupling(box,Coupling.Distributor);
+            for (int port=0;port<6;port++) y.Line.Add(new Station(Layout.Steps[port],Part.Rod,port));
+            y.Run(1);
+            List<Pose> poses = [];
+            Motion.PoseParts(box,y.Line,poses);
+            Assert.DoesNotContain(poses,p=>p.Name=="Blank");
+            foreach (var delta in Layout.Steps) {
+                var target = (Vector3.UnitY+new Vector3(delta))*.5f;
+                foreach (string name in new[]{"Socket","Axle"})
+                    Assert.Single(poses,p=>p.Name==name &&
+                        Vector3.Distance(Vector3.Transform(Vector3.UnitZ*.5f,p.Matrix*frame.Basis),target)<.0001f);
+            }
+        }
+    }
+
+    [Fact] public void OpenCouplingKeepsTheOppositeSocketUncappedUntilRemoved() {
+        var y = new Yard();
+        var box = y.Add(Part.Shaft,0,0);
+        var clutch = y.Add(Part.Shaft,1,0,3);
+        y.Line.SetCoupling(box,Coupling.Distributor);
+        y.Line.ToggleClutch(clutch);
+        y.Run(1);
+        List<Pose> parts = [];
+        Motion.PoseParts(box,y.Line,parts);
+        Assert.False(box.HasPort(1));
+        Assert.Equal(5,parts.Count(p=>p.Name=="Blank"));
+        y.Line.Remove(clutch.Position);
+        y.Run(1);
+        Motion.PoseParts(box,y.Line,parts);
+        Assert.Equal(6,parts.Count(p=>p.Name=="Blank"));
+    }
 }

@@ -28,9 +28,8 @@ internal static class Layout {
     public const float FeederLength = 136f / 64;
     public static int Opposite(int port) => port < 4 ? port ^ 2 : port ^ 1;
     public static int RodAxis(int face) => face is 4 or 5 ? 4 : face & 1;
-    public static int Orientation(this Part part, int face) => part == Part.Rod ? RodAxis(face) : face & 3;
-    public static bool IsRotor(this Part kind) =>
-        kind is Part.Drive or Part.Shaft or Part.Rod or Part.Flywheel or Part.Outlet;
+    public static bool HasBase(this Part kind) => kind is Part.Drive or Part.Shaft or Part.Flywheel or Part.Outlet;
+    public static bool IsRotor(this Part kind) => kind == Part.Rod || kind.HasBase();
     public static bool IsTable(this Part kind) => kind is Part.Roller or Part.Platen or Part.Breaker or Part.Junction or Part.Feeder or Part.Belt;
     public static float Pitch(this Part kind) => kind switch {
         Part.Belt => BeltLength, Part.Feeder => FeederLength, _ => 1.25f
@@ -43,16 +42,18 @@ internal static class Layout {
     }
 }
 
-internal sealed class Station(Point3 position, Part kind, int face) {
+internal sealed class Station(Point3 position, Part kind, int face, int up = 4) {
     public readonly Point3 Position = position;
     public readonly Part Kind = kind;
-    public int Face = kind.Orientation(face);
+    public Mounting Frame { get; private set; } = Mounting.For(kind,face,up);
+    public int Face => Frame.Front;
     public Point3 Forward => Position + Layout.Steps[Face];
     public float Turns;
     public float Speed;
     public Coupling Coupling;
     public Coupling ResumeCoupling;
     public int Ports;
+    public int FreePorts; // Fitted to an open clutch without transmitting torque.
     public int MotorPorts;
     public float LoadFraction;
     public bool EngineDriven;
@@ -73,8 +74,9 @@ internal sealed class Station(Point3 position, Part kind, int face) {
     public float OutputSpeed => Coupling == Coupling.Neutral ? FreeSpeed : Speed * OutputFactor;
     public float OutputPhase => Coupling == Coupling.Neutral ? FreePhase : Turns * OutputFactor % 1f;
     public bool HasPort(int port) => (Ports & (1 << port)) != 0;
+    public bool HasFitting(int port) => ((Ports | FreePorts) & (1 << port)) != 0;
     public bool Accepts(int port) => Kind switch {
-        Part.Shaft => Coupling == Coupling.Distributor || port == (Face ^ 2) || port == Face && Coupling != Coupling.Neutral,
+        Part.Shaft => Coupling == Coupling.Distributor || port == Layout.Opposite(Face) || port == Face && Coupling != Coupling.Neutral,
         Part.Rod or Part.Flywheel => port == Face || port == Layout.Opposite(Face),
         Part.Outlet => port == Layout.Opposite(Face),
         _ => true
@@ -128,8 +130,8 @@ internal sealed class Station(Point3 position, Part kind, int face) {
         Travel = 0;
     }
 
-    public void Turn(int face) {
-        Face = Kind.Orientation(face);
+    public void Turn(int face, int? up = null) {
+        Frame = Mounting.For(Kind,face,up ?? Frame.Up);
         if (Released) {
             Exit = Face;
             Travel = 0;

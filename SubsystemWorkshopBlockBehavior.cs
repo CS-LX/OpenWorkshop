@@ -35,22 +35,23 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
 
     void Attach(int value, Point3 p, bool legacy = false) {
         Part kind = Kind(value);
+        var frame = Frame(value);
         if (m_line.At(p) is { } current) {
             if (current.Kind == kind) {
-                if (current.Face != Face(value)) m_line.Rotate(current, Face(value));
+                if (current.Frame != frame) m_line.Rotate(current,frame.Front,frame.Up);
                 return;
             }
             Eject(m_line.Remove(p));
         }
         if (m_sleeping.Remove(p, out Station? saved)) {
             if (saved.Kind == kind) {
-                if (saved.Face != Face(value)) saved.Turn(Face(value));
+                if (saved.Frame != frame) saved.Turn(frame.Front,frame.Up);
                 m_line.Add(saved);
                 return;
             }
             Eject(saved);
         }
-        var station = new Station(p, kind, Face(value));
+        var station = new Station(p,kind,frame.Front,frame.Up);
         // Old worlds omitted idle couplings from the save. Preserve their original six ports.
         if (legacy && kind == Part.Shaft) station.Coupling = Coupling.Distributor;
         m_line.Add(station);
@@ -107,6 +108,10 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             return true;
         }
         if (s.Kind == Part.Drive) {
+            if (crouch && held != 0) {
+                TurnOnBase();
+                return true;
+            }
             if (!crouch) {
                 s.Wind();
                 Hint($"{Label("Wound")} {s.Winding:0} s  ·  {Label(s.Ratio.ToString())}");
@@ -119,7 +124,7 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             }
             return true;
         }
-        if (s.Kind == Part.Shaft && held == 0 && (crouch || ray.CellFace.Face < 4)) {
+        if (s.Kind == Part.Shaft && held == 0 && (crouch || s.Frame.LocalPort(ray.CellFace.Face) < 4)) {
             if (!crouch) m_line.ToggleClutch(s);
             else m_line.SetCoupling(s, s.Coupling >= Coupling.Distributor ? Coupling.Straight : s.Coupling + 1);
             Hint(Label(s.Coupling.ToString()));
@@ -161,9 +166,13 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             }
             return true;
         }
-        Point3 p = s.Position;
-        SubsystemTerrain.ChangeCell(p.X, p.Y, p.Z, Make(s.Kind, s.Face + 1));
-        Hint(Label(s.Kind.ToString()) + "  ·  " + Label("Rotate"));
+        TurnOnBase();
         return true;
+
+        void TurnOnBase() {
+            Point3 p = s.Position;
+            SubsystemTerrain.ChangeCell(p.X,p.Y,p.Z,Make(s.Kind,s.Frame.Next));
+            Hint(Label(s.Kind.ToString()) + "  ·  " + Label("Rotate"));
+        }
     }
 }
