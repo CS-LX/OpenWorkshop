@@ -163,6 +163,25 @@ for x,name,rotor in [(5,'Flywheel','Rotor'),(6,'Outlet','OutputKey')]:
 seat=pose(0,AXIS,4,pi/2)
 fit('TableBearing',seat)
 fit('TableStub',lambda a:seat@rz(-a))
+# Control samples are assembled in a separate aisle. Scrub one turn to inspect both end stops.
+for x,name in enumerate(('Probe','Cable','Fork','Stop')):
+    base=pose(x*1.65-1,0,6)
+    fit(name,base)
+    if name=='Probe':
+        fit('TripFlag',lambda a:base@pose(0,.637+.108*stroke(a),-.091))
+        fit('Feeler',lambda a:base@pose(0,.70,.205)@rx(.206-.145*stroke(a)))
+        fit('Follower',lambda a:base@pose(0,.70,.205)@rx(.206-.145*stroke(a))@pose(.29,0,.79))
+    if name=='Cable':
+        for rot in (0,pi):
+            socket=base@pose(0,.5,0,rot)
+            fit('Sheath',socket)
+            fit('FerruleSlide',lambda a:socket@pose(0,0,.187-.063*stroke(a)))
+    if name=='Fork': fit('Yoke',lambda a:base@pose(.072+.047*stroke(a),.5,0))
+    if name=='Stop':
+        fit('Gantry',base@pose(.173,0,0))
+        fit('Blade',lambda a:base@pose(.173,.8-.34*stroke(a),.98))
+fit('Pushrod',pose(5.4,0,6))
+fit('Plunger',lambda a:pose(5.4,.5,6+.096*(stroke(a)-.5)))
 assert placed==set(groups)
 scene.frame_set(9)
 for area in bpy.context.screen.areas:

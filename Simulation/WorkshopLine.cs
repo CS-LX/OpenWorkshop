@@ -12,6 +12,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
     readonly List<Station> m_beds = [];
     readonly List<Station> m_ready = [];
     readonly List<Station> m_open = [];
+    readonly Interlocks m_controls = new();
     bool m_dirty = true;
     double m_time;
     int m_cursor;
@@ -43,17 +44,17 @@ internal sealed class WorkshopLine(ILineWorld world) {
 
     public void SetCoupling(Station shaft, Coupling mode) {
         if (shaft.Kind != Part.Shaft) throw new ArgumentException("Expected a shaft.", nameof(shaft));
-        if (shaft.Coupling == mode) return;
+        if (shaft.ManualCoupling == mode) return;
         if (mode == Coupling.Neutral) {
             shaft.FreePhase = shaft.OutputPhase;
-            shaft.ResumeCoupling = shaft.Coupling;
+            shaft.ResumeCoupling = shaft.ManualCoupling;
         }
         shaft.Coupling = mode;
         m_dirty = true;
     }
 
     public void ToggleClutch(Station shaft) =>
-        SetCoupling(shaft, shaft.Coupling == Coupling.Neutral ? shaft.ResumeCoupling : Coupling.Neutral);
+        SetCoupling(shaft, shaft.ManualCoupling == Coupling.Neutral ? shaft.ResumeCoupling : Coupling.Neutral);
 
     // A keyed port must mate at BOTH ends. A deck can also transfer motion along its material path.
     bool Coupled(Station a, Station b, int port) {
@@ -100,6 +101,13 @@ internal sealed class WorkshopLine(ILineWorld world) {
         m_dirty = false;
         m_heads.Clear();
         m_conflicts.Clear();
+        foreach (Station s in m_cells.Values)
+            if (s.Kind == Part.Ram && !m_heads.TryAdd(s.Forward, s)) m_conflicts.Add(s.Forward);
+        m_controls.Connect(this);
+        RebuildPower();
+    }
+
+    void RebuildPower() {
         m_trains.Clear();
         m_open.Clear();
         m_beds.Clear();
@@ -108,8 +116,11 @@ internal sealed class WorkshopLine(ILineWorld world) {
         foreach (Station node in m_cells.Values) {
             node.Ports = node.FreePorts = 0;
             if (node.Coupling == Coupling.Neutral) m_open.Add(node);
-            if (node.Kind == Part.Ram && !m_heads.TryAdd(node.Forward, node)) m_conflicts.Add(node.Forward);
-            if (node.Kind.IsTable()) m_beds.Add(node);
+            if (node.Kind.IsTable()) {
+                node.Handoff = (node.Kind is Part.Belt or Part.Feeder or Part.Roller) &&
+                    ToolAt(node.Position) == null && At(node.Forward) == null ? .3f : .5f;
+                m_beds.Add(node);
+            }
         }
         // The clutch separates its jaws inside the bearing. Leave the external
         // shafts seated on both machines, even though the trains are independent.
@@ -125,7 +136,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
         // power-of-two ratio. Comparing integer exponents also catches contradictory loops.
         foreach (Station node in m_cells.Values.OrderBy(s => s.Kind != Part.Drive)
             .ThenBy(s => s.Position.X).ThenBy(s => s.Position.Z).ThenBy(s => s.Position.Y)) {
-            if (!seen.Add(node.Position)) continue;
+            if (node.Kind.IsControl() || !seen.Add(node.Position)) continue;
             var train = new DriveTrain();
             m_trains.Add(train);
             node.GearExponent = 0;
@@ -164,6 +175,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
     }
 
     void Tick() {
+        if (m_controls.Advance()) RebuildPower();
         foreach (DriveTrain train in m_trains) train.Advance(world, this, Step);
         // The far jaw of an open clutch remains keyed to its own load, which may
         // coast or be driven by a second motor. No torque crosses the air gap.
@@ -177,6 +189,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
         m_ready.Clear();
         m_poll = (m_poll + 1) % 12;
         foreach (Station bed in m_beds) {
+            if (bed.Interlocked && (!bed.Busy || bed.Travel == 0)) bed.State = Condition.Held;
             if (bed.Speed <= 0) continue;
             if (bed.Kind == Part.Junction) {
                 bool diverted = bed.Busy && bed.Released ? bed.Exit != bed.Face :
@@ -185,7 +198,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
                 float delta = Step * bed.Speed * 9;
                 bed.GateAngle += Math.Clamp(target - bed.GateAngle, -delta, delta);
             }
-            if (bed.Kind == Part.Feeder && !bed.Busy && m_poll == 0) {
+            if (bed.Kind == Part.Feeder && !bed.Interlocked && !bed.Busy && m_poll == 0) {
                 Point3 rear = bed.Position - Layout.Steps[bed.Face];
                 if (At(rear) == null) bed.TryLoad(world.TakeOne(rear), bed.Face);
             }
@@ -197,6 +210,11 @@ internal sealed class WorkshopLine(ILineWorld world) {
                 travel = bed.Travel;
                 bed.Travel = 0;
             }
+            // The stop holds the workpiece. The web and the rest of the line can keep moving.
+            if (bed.Interlocked && !bed.Released) {
+                bed.State = Condition.Held;
+                continue;
+            }
             if (!bed.Released && !AtCenter(bed)) continue;
             if (bed.Kind.IsDie() && bed.Travel == 0 && bed.Hits > 0 && ToolAt(bed.Position) is { Extension: > 0.42f }) {
                 bed.State = Condition.Working;
@@ -205,8 +223,8 @@ internal sealed class WorkshopLine(ILineWorld world) {
             // Preserve only this crossing's residual distance, never accumulate it while blocked.
             bed.Overrun = bed.Kind == Part.Belt && bed.JoinedFront && bed.Travel < .5f
                 ? Math.Max(0, bed.Travel + travel - .5f) : 0;
-            bed.Travel = Math.Min(0.5f, bed.Travel + travel);
-            if (bed.Travel >= 0.5f) m_ready.Add(bed);
+            bed.Travel = Math.Min(bed.Handoff, bed.Travel + travel);
+            if (bed.Travel >= bed.Handoff) m_ready.Add(bed);
         }
         // Transfer after motion so a workpiece can never travel twice in a tick.
         if (m_ready.Count == 0) return;
@@ -277,6 +295,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
             ? next.TryLoad(bed.Value, bed.Exit)
             : m_poll == 0 && world.PutOne(bed.Destination, bed.Value);
         if (!placed) return false;
+        m_controls.Passed(bed);
         if (next != null && bed.Overrun > 0) next.Travel += bed.Overrun;
         if (bed.Kind == Part.Junction && bed.Sample == 0) bed.Alternate = !bed.Alternate;
         if (--bed.Count == 0) bed.Clear();

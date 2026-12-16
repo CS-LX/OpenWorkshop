@@ -88,6 +88,7 @@ base={'iron':67,'frame':94,'steel':161,'machined':206,'zinc':188,'rubber':28,'da
       'pan':87,'arrow':206,'turntable':88,'press':148,'lamp':255,
       'flatmark':68,'toothmark':68,'branch':53,'headmark':197}
 base.update(shaftsteel=174,inertia=64,cap=95,flange=178,roller=148,ground=92,knurl=28,rim=56,key=106,witness=84,rail=57,direction=62,pvc=83,mat=45)
+base.update(petrol=83,stroke=164,braid=34)
 atlas=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
 guide=np.full_like(atlas,[27,31,34])
 used=np.zeros((SIZE,SIZE),dtype=np.uint8)
@@ -163,6 +164,13 @@ def paint(ch):
     if k in ('rail','direction'):
         rgb[:,:,0]-=5
         rgb[:,:,2]+=4
+    if k=='petrol': rgb+=np.array([-38,-4,12])
+    if k=='stroke':
+        rgb+=np.array([52,-23,-111])
+        rgb[edge<.8]=[105,74,44]
+    if k=='braid':
+        rgb+=np.where(((x-y*.7)%4<1.2)|((x+y*.7)%4<1.2),6,-2)[:,:,None]
+        rgb+=np.array([-4,1,6])
     if k=='shaftsteel':
         # Cold drawn steel, unpainted. Slight longitudinal grain moves with the facets.
         grain=3*np.cos(2*pi*x/w)+1.5*np.sin(18*pi*x/w)

@@ -95,15 +95,25 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         void Hint(string message) => player.ComponentGui.DisplaySmallMessage(message, Color.White, false, false);
         string Status() => $"{Label(s.State.ToString())}  ·  {s.Speed * 60:0} rpm";
         string Name(int value) => BlocksManager.Blocks[Terrain.ExtractContents(value)].GetDisplayName(SubsystemTerrain, value);
+        if (s.Kind.IsControl() && !(s.Kind == Part.Pushrod && !crouch && held == 0)) {
+            if (held == 0 && crouch && s.Kind is not (Part.Cable or Part.Pushrod)) {
+                s.Reversed = !s.Reversed;
+                s.Dwell = 0;
+                Hint(Label(s.Kind == Part.Probe ? s.Reversed ? "JamMode" : "TouchMode" :
+                    s.Reversed ? "SpringOn" : "PullOn"));
+            } else if (!crouch && held == 0 && s.Kind != Part.Cable) TurnOnBase();
+            else Hint(Label(s.State.ToString()) + (s.ControlTarget is { } t ? " · " + Label(t.Kind.ToString()) : ""));
+            return true;
+        }
         if (s.Kind.IsRotor() && s.Kind != Part.Drive && (crouch || held != 0) && s.Kind != Part.Shaft) {
             string load = s.Supplied ? $"  ·  {Label("Load")} {s.LoadFraction * 100:0}%" : "";
             Hint(Status() + load);
             return true;
         }
-        if (s.Kind == Part.Rod) {
+        if (s.Kind.IsBar()) {
             int axis = s.Face switch { 0 => 1, 1 => 4, _ => 0 };
             Point3 pos = s.Position;
-            SubsystemTerrain.ChangeCell(pos.X, pos.Y, pos.Z, Make(Part.Rod, axis));
+            SubsystemTerrain.ChangeCell(pos.X, pos.Y, pos.Z, Make(s.Kind, axis));
             Hint(Label(axis == 4 ? "Vertical" : axis == 1 ? "EastWest" : "NorthSouth"));
             return true;
         }
@@ -126,8 +136,8 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         }
         if (s.Kind == Part.Shaft && held == 0 && (crouch || s.Frame.LocalPort(ray.CellFace.Face) < 4)) {
             if (!crouch) m_line.ToggleClutch(s);
-            else m_line.SetCoupling(s, s.Coupling >= Coupling.Distributor ? Coupling.Straight : s.Coupling + 1);
-            Hint(Label(s.Coupling.ToString()));
+            else m_line.SetCoupling(s, s.ManualCoupling >= Coupling.Distributor ? Coupling.Straight : s.ManualCoupling + 1);
+            Hint(Label(s.ManualCoupling.ToString()) + (s.Interlocked ? " · " + Label("Held") : ""));
             return true;
         }
         if (s.Kind == Part.Shaft && held != 0) {

@@ -79,12 +79,12 @@ void Verify() {
     Register(block, WorkshopBlock.Index);
     Read("OpenWorkshop.csv", stream => BlocksManager.LoadBlocksData(new StreamReader(stream).ReadToEnd()));
     block.Initialize();
-    if (block.Behaviors != "WorkshopBlockBehavior" || block.GetCreativeValues().Count() != 12)
+    if (block.Behaviors != "WorkshopBlockBehavior" || block.GetCreativeValues().Count() != Enum.GetValues<Part>().Length)
         throw new Exception("Missing block registrations");
     XElement database = new(ContentManager.Get<XElement>("Database"));
     Read("OpenWorkshop.xdb", stream => ModsManager.CombineDataBase(database, stream, "OpenWorkshop"));
     DatabaseManager.LoadDataBaseFromXml(database);
-    Console.WriteLine("PASS packaged model, textures, CSV, database and 12 block variants");
+    Console.WriteLine("PASS packaged model, textures, CSV, database and 17 block variants");
     SolarPanelTextureManager.Init(); LEDScreenTextureManager.Init(); WireDrawingManager.Init();
     ItemsBlockManager.Init(); NormalBlockManager.Init(); DevicesBlockManager.Init(); DamageableItemManager.Init();
     typeof(IndustrialModLoader).GetMethod("InitializeBlockTextures", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
@@ -105,9 +105,10 @@ void Verify() {
     if (WorkshopWorld.Lookup(Part.Platen, steel) != new FormingJob(ItemsBlockManager.GetItemID(plate), 1, 2) ||
         WorkshopWorld.Lookup(Part.Breaker, ore) != new FormingJob(ItemsBlockManager.GetItemID(powder), 2, 3))
         throw new Exception("IE2 production match failed.");
-    Console.WriteLine("PASS 12 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
+    Console.WriteLine("PASS 17 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
     if (args.Length > 3 && args[3] == "transmission") TransmissionPreview.Run(output,steel);
     else if (args.Length > 3 && args[3] == "factory") FactoryPreview.Run(output,steel,args.Contains("stills"));
+    else if (args.Length > 3 && args[3] == "control") FactoryPreview.InterlockDemo(output,steel,args.Contains("stills"));
     else Render(block, steel);
 }
 
@@ -140,7 +141,7 @@ void References() {
         RenderTarget2D.Save(target, Path.Combine(output,$"ref-{i:00}.png"), ImageFileFormat.Png, true);
     }
     Display.RenderTarget = null;
-    Console.WriteLine("PASS rendered 8 Survivalcraft, 12 IE2 and 12 workshop references");
+    Console.WriteLine("PASS rendered 8 Survivalcraft, 12 IE2 and 17 workshop references");
 }
 
 // Inspect the packaged vertices after the same pose and UV operations used by the game.

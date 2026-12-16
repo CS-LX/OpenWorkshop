@@ -31,21 +31,25 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
 
     internal static void DrawMoving(PrimitivesRenderer3D batch, Station s, WorkshopLine line, Matrix world,
         DrawBlockEnvironmentData env, List<Pose> poses) {
-        Motion.PoseParts(s, line, poses);
+        float height = s.Kind == Part.Probe && s.ControlTarget is { Busy: true } bed
+            ? StockDimensions(bed.Value).Height : 0;
+        Motion.PoseParts(s, line, poses, height);
         foreach (Pose part in poses) {
             Matrix matrix = part.Matrix * world;
             BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, part.SurfacePhase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);
         }
         // A bare shaft has no housing to carry a lamp.
-        if (s.Kind == Part.Rod) return;
+        if (s.Kind is Part.Rod or Part.Pushrod or Part.Cable) return;
         Color light = s.State switch {
-            Condition.NoRecipe or Condition.Stalled or Condition.Conflict or Condition.GearConflict => new Color(255, 67, 35),
-            Condition.Blocked or Condition.NoRam or Condition.NeedEngine or Condition.UnderSpeed => new Color(255, 177, 26),
+            Condition.NoTarget or Condition.NoRecipe or Condition.Stalled or Condition.Conflict or Condition.GearConflict => new Color(255, 67, 35),
+            Condition.Held or Condition.Pulled or Condition.Blocked or Condition.NoRam or Condition.NeedEngine or Condition.UnderSpeed => new Color(255, 177, 26),
             _ when s.Kind == Part.Shaft && s.Coupling == Coupling.Neutral => new Color(255, 177, 26),
             Condition.Idle => new Color(49, 67, 71),
             _ => new Color(88, 178, 96)
         };
         Vector3 spot = s.Kind switch {
+            Part.Probe or Part.Fork => new Vector3(.089f,.652f,-.073f),
+            Part.Stop => new Vector3(0,.925f,-.054f),
             Part.Ram => new Vector3(.226f, .962f, -.19f),
             Part.Drive => new Vector3(0, .82f, .048f),
             Part.Shaft when s.Coupling == Coupling.Distributor => new Vector3(.15f,Layout.AxisHeight+.218f,-.151f),
@@ -59,20 +63,19 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Get("Signal"), WorkshopMeshes.Skin, light, 1, ref lamp, env);
     }
 
+    const float StockSize = .285f;
+    static (float Bottom,float Height) StockDimensions(int value) {
+        int contents = Terrain.ExtractContents(value);
+        if (BlocksManager.Blocks[contents] is IngotBlock) return (.2f*StockSize,.4f*StockSize);
+        if (contents == BaseItemBlock.Index) {
+            if (ItemsBlockManager.GetItem(value) is MetalIngotItem) return (.2f*StockSize,.4f*StockSize);
+            if (ItemsBlockManager.GetItem(value) is PlateItem) return (0,.0415f*StockSize);
+        }
+        return (StockSize/2,StockSize);
+    }
+
     internal static void DrawItem(PrimitivesRenderer3D batch, Station s, WorkshopLine line, DrawBlockEnvironmentData env) {
-        const float size = .285f;
-        // IE2 casts ingots about their center and sheets from the bottom of the plate.
-        float bottom = size / 2, height = size;
-        if (BlocksManager.Blocks[Terrain.ExtractContents(s.Value)] is IngotBlock) {
-            bottom = size * .2f;
-            height = size * .4f;
-        }
-        if (Terrain.ExtractContents(s.Value) == BaseItemBlock.Index) {
-            switch (ItemsBlockManager.GetItem(s.Value)) {
-                case MetalIngotItem: bottom = .2f * size; height = .4f * size; break;
-                case PlateItem: bottom = 0; height = .0415f * size; break;
-            }
-        }
+        var (bottom,height) = StockDimensions(s.Value);
         float squash = s.Kind == Part.Platen && s.Hits > 0 && !s.Released ? .58f : 1;
         if (s.Kind.IsDie() && Math.Abs(s.Travel) < .24f && line.ToolAt(s.Position) is { } head && !line.Conflicted(s.Position))
             squash = Math.Clamp((.731f - .27f * head.Extension - .461f) / height, .12f, squash);
@@ -80,6 +83,6 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         float spread = s.Kind == Part.Platen && !s.Released ? 1 + (1 - squash) * .62f : 1;
         Matrix item = Matrix.CreateScale(spread, squash, 1) * WorkshopMeshes.Basis(s.Travel < 0 ? s.Entry : s.Exit)
             * Matrix.CreateTranslation(pos);
-        BlocksManager.Blocks[Terrain.ExtractContents(s.Value)].DrawBlock(batch, s.Value, Color.White, size, ref item, env);
+        BlocksManager.Blocks[Terrain.ExtractContents(s.Value)].DrawBlock(batch, s.Value, Color.White, StockSize, ref item, env);
     }
 }

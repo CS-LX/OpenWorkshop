@@ -101,8 +101,10 @@ internal static class WorkshopMeshes {
                 moving.TransformPositions(pose.Matrix);
                 icon.AppendBlockMesh(moving);
             }
-            float origin = kind.IsTable() ? .265f : kind == Part.Rod ? Layout.AxisHeight : .43f;
-            icon.TransformPositions(Matrix.CreateTranslation(0, -origin, 0));
+            float origin = kind.IsTable() ? .265f : kind.IsBar() ? Layout.AxisHeight : .43f;
+            if (kind.IsControl() && kind is not (Part.Cable or Part.Pushrod))
+                icon.TransformPositions(Matrix.CreateTranslation(0,-.5f,-.36f) * Matrix.CreateScale(.89f));
+            else icon.TransformPositions(Matrix.CreateTranslation(0, -origin, 0));
             Icons[(int)kind] = icon;
         }
     }
@@ -111,8 +113,12 @@ internal static class WorkshopMeshes {
 internal readonly record struct Pose(string Name, Matrix Matrix, float SurfacePhase = 0);
 internal static class Motion {
     static Matrix Move(float x, float y, float z) => Matrix.CreateTranslation(x, y, z);
-    public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts) {
+    public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts, float stockHeight = .114f) {
         parts.Clear();
+        if (s.Kind.IsControl()) {
+            ControlParts(s, line == null, parts, stockHeight);
+            return;
+        }
         float a = s.Phase * MathF.Tau;
         switch (s.Kind) {
             case Part.Drive:
@@ -195,6 +201,43 @@ internal static class Motion {
             bool shortInput = port < 4 && s.Kind.IsTable();
             if (shortInput) parts.Add(new("TableBearing", mount));
             parts.Add(new(shortInput ? "TableStub" : "Axle", Matrix.CreateRotationZ(angle) * mount));
+        }
+    }
+
+    static void ControlParts(Station s, bool icon, List<Pose> parts, float height) {
+        if (s.Kind == Part.Pushrod) {
+            parts.Add(new("Plunger",Move(0,.5f,.096f*(s.Pull-.5f))));
+            return;
+        }
+        int ports = icon && s.Kind == Part.Cable ? 5 : s.CablePorts;
+        for (int port=0; port<6; port++) {
+            if ((ports & (1<<port)) == 0) continue;
+            Matrix socket = Mount(s.Frame.LocalPort(port));
+            parts.Add(new("Sheath",socket));
+            parts.Add(new("FerruleSlide",Move(0,0,.187f-.063f*s.Pull)*socket));
+        }
+        if (s.Kind == Part.Cable || (!icon && s.ControlTarget == null)) return;
+        int facing = s.ControlTarget == null ? 1 : s.Frame.LocalPort(s.ControlTarget.Face);
+        int sign = facing == 3 ? -1 : 1;
+        switch (s.Kind) {
+            case Part.Probe:
+                parts.Add(new("TripFlag", Move(0,.637f+.108f*s.Pull,-.091f)));
+                // The roller rides on top of the stock. The shoulder pin stays fixed.
+                float pitch = MathF.Asin((.70f - .464f - .072f - s.Feeler*height)/.79f);
+                Matrix rocker = Matrix.CreateRotationX(pitch)*Move(0,.70f,.205f);
+                parts.Add(new("Feeler",rocker));
+                Matrix axle = sign < 0 ? Matrix.CreateRotationY(MathF.PI) : Matrix.Identity;
+                parts.Add(new("Follower",axle*Move(sign*.29f,0,.79f)*rocker));
+                break;
+            case Part.Stop:
+                parts.Add(new("Gantry",Move(.186f*sign,0,0)));
+                parts.Add(new("Blade",Move(.186f*sign,.80f-.34f*s.Throw,.98f)));
+                break;
+            case Part.Fork:
+                float angle = facing switch { 3 => MathF.PI, 4 => MathF.PI/2, 5 => -MathF.PI/2, _ => 0 };
+                float gap = s.ControlTarget?.Coupling == Coupling.Neutral ? .047f : 0;
+                parts.Add(new("Yoke",Move(.072f+gap,0,0)*Matrix.CreateRotationZ(angle)*Move(0,.5f,0)));
+                break;
         }
     }
 

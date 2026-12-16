@@ -17,6 +17,9 @@ public sealed class WorkshopBlock : Block {
     public static int Index = 555;
     public override bool IsIndexDynamic => false;
     static readonly BoundingBox[] Table = [new(new(0, 0, 0), new(1, .47f, 1))];
+    static readonly BoundingBox[][] Control = MountedBoxes([new(new(.25f, 0, .24f), new(.75f, .76f, .85f))]);
+    static readonly BoundingBox[][] Stop = MountedBoxes([new(new(.25f, 0, .24f), new(.75f, .94f, .97f))]);
+    static readonly BoundingBox[] Cable = [new(new(.34f,.34f,.34f), new(.66f,.66f,.66f))];
     static readonly BoundingBox[] Drive = [new(new(.025f, 0, .025f), new(.975f, .86f, .975f))];
     static readonly BoundingBox[] Head = [new(new(.04f, 0, .04f), new(.96f, 1, .96f))];
     static readonly BoundingBox[] Shaft = [
@@ -28,25 +31,27 @@ public sealed class WorkshopBlock : Block {
     static readonly BoundingBox[] RodY = [new(new(.384f,0,.384f), new(.616f,1,.616f))];
     static readonly BoundingBox[] Rotary = [new(new(.1f,0,.1f), new(.9f,.82f,.9f))];
     internal static Part Kind(int value) {
-        int code = (Terrain.ExtractData(value) >> 2) & 15;
-        return code <= (int)Part.Outlet ? (Part)code : Part.Roller;
+        int data = Terrain.ExtractData(value);
+        int code = ((data >> 2) & 15) | ((data >> 5) & 16);
+        return code <= (int)Part.Pushrod ? (Part)code : Part.Roller;
     }
     // Bits 2..5 keep the saved part ID. Bits 0..1 turn in the mounting plane and
-    // bits 6..8 select the supporting surface. Zero in those high bits is still the floor.
+    // bits 6..8 select the supporting surface. Bit 9 extends the part ID without changing existing mounts.
     internal static Mounting Frame(int value) {
         int data = Terrain.ExtractData(value);
         int turn = data & 3;
         Part kind = Kind(value);
-        if (kind == Part.Rod) return Mounting.For(kind,turn == 2 ? 4 : turn & 1);
+        if (kind.IsBar()) return Mounting.For(kind,turn == 2 ? 4 : turn & 1);
         int surface = (data >> 6) & 7;
         return new Mounting(kind.HasBase() && surface < 6 ? surface*4+turn : turn);
     }
     internal static int Face(int value) => Frame(value).Front;
     internal static int Make(Part kind, int face = 0, int up = 4) => Make(kind,Mounting.For(kind,face,up));
     internal static int Make(Part kind, Mounting frame) {
-        int orientation = kind == Part.Rod ? (frame.Front == 4 ? 2 : frame.Front & 1) :
+        int orientation = kind.IsBar() ? (frame.Front == 4 ? 2 : frame.Front & 1) :
             (frame.Index & 3) | (kind.HasBase() ? (frame.Index >> 2) << 6 : 0);
-        return Terrain.MakeBlockValue(Index,0,((int)kind << 2) | orientation);
+        int code = (((int)kind & 15) << 2) | (((int)kind & 16) << 5);
+        return Terrain.MakeBlockValue(Index,0,code | orientation);
     }
 
     static readonly BoundingBox[][] DriveBoxes = MountedBoxes(Drive);
@@ -87,8 +92,9 @@ public sealed class WorkshopBlock : Block {
         drops.Add(new BlockDropValue { Value = Make(Kind(oldValue)), Count = 1 });
     }
     public override BoundingBox[] GetCustomCollisionBoxes(SubsystemTerrain terrain, int value) => Kind(value) switch {
+        Part.Probe or Part.Fork => Control[Frame(value).Index], Part.Stop => Stop[Frame(value).Index], Part.Cable => Cable,
         Part.Drive => DriveBoxes[Frame(value).Index], Part.Shaft => ShaftBoxes[Frame(value).Index], Part.Ram => Head,
-        Part.Rod => Face(value) switch { 1 => RodX, 4 => RodY, _ => RodZ },
+        Part.Rod or Part.Pushrod => Face(value) switch { 1 => RodX, 4 => RodY, _ => RodZ },
         Part.Flywheel or Part.Outlet => RotaryBoxes[Frame(value).Index], _ => Table
     };
     public override BoundingBox[] GetCustomInteractionBoxes(SubsystemTerrain terrain, int value) =>
@@ -125,8 +131,10 @@ public sealed class WorkshopBlock : Block {
     internal static int Placement(Part kind,int hit,Vector3 view,int target,bool flush,int support = 4) {
         int block = Terrain.ExtractContents(target);
         int horizontal = Mounting.OnSurface(4,view).Front;
-        if (kind == Part.Rod)
+        if (kind.IsBar())
             return Make(kind,hit < 4 || block == Index || block == BaseDeviceBlock.Index ? hit : horizontal);
+        if (kind.IsControl() && hit < 4 && block == Index && !Kind(target).IsControl())
+            return Make(kind,Layout.Opposite(hit));
         if (!kind.HasBase()) return Make(kind,horizontal);
         if (!flush && (block == Index || (block == BaseDeviceBlock.Index && kind == Part.Outlet))) {
             int forward = block == Index ? hit : Layout.Opposite(hit);

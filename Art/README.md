@@ -53,6 +53,12 @@
 
 车间预览从三个创造引擎取力。镜头先看全车间，再沿顶梁走到左侧立柱。第 132 帧断开左侧离合，第 222 帧接合。输出的静帧中，118 和 150 使用同一机位。顶梁回路另做断路测试，验证主轴从别的路径继续取力。
 
+## 机械联锁
+
+[探杆、推拉索、刚性连杆、拨叉和挡停器](controls.py)沿用每格 64 纹素的制造展开。对照 [OMRON 滚轮臂结构图](https://www.ia.omron.com/data_pdf/guide/30/limitswitch_appatatus_tg_e_3_1_1-3%28overview%29.pdf)观察支点与随动轮，对照 [Wörner DEL-235 输送挡停机构](https://www.woerner-gmbh.com/en/products/stopper-separating-stops/del-235)观察导向面、伸缩件和固定座。工坊改用机械拉索。深蓝灰用于固定导向件，短橙色套环显示行程，窄黄黑斜纹只留给挡板接触边。
+
+[车间联锁图](Interlock.png)和[同步演示](Interlock.mp4)使用同一组真实模拟状态。第一轮箱口挡住了薄钢板，第二轮把直线末端的等待点移回带内 0.2 格，换到可见轮缘的一侧，并给探杆增加可伸出的机械指示片。整线图采用剖视隐藏顶梁，局部用玩家透视机位复查拨叉间隙与挡板行程。检查连杆端部时要覆盖最远和最近两个位置。
+
 ## 重建
 
 以下命令从工业时代 2 主仓库根目录运行，使用 Blender 5.0 的后台模式。运行脚本会更新本目录的装配、UV 检查图、验证结果以及 Assets 下的运行时文件。
@@ -65,6 +71,8 @@ blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/bui
 
 ```powershell
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Factory
+& ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Control
+python Addons/OpenWorkshop/Tools/WorkshopPreview/interlock_sheet.py
 python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py
 python Addons/OpenWorkshop/Tools/WorkshopPreview/style_sheet.py
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Factory/frame-%03d.png -frames:v 336 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Factory.mp4

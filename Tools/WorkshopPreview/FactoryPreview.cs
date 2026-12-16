@@ -6,7 +6,7 @@ using OpenWorkshop;
 using SCIENEW;
 
 // A working two-bay workshop. Construct every base through the same hit-face path as a player.
-internal sealed class FactoryPreview : ILineWorld {
+internal sealed partial class FactoryPreview : ILineWorld {
     readonly SubsystemEnginePower m_power = new();
     readonly EnginePorts m_ports;
     readonly WorkshopLine m_line;
@@ -179,7 +179,7 @@ internal sealed class FactoryPreview : ILineWorld {
     void Step(int ticks) {
         for (int i=0;i<ticks;i++) m_line.Advance(WorkshopLine.Step);
     }
-    void Capture(RenderTarget2D target,string name,Vector3 eye,Vector3 aim,float width) {
+    void Capture(RenderTarget2D target,string name,Vector3 eye,Vector3 aim,float width, bool cutaway = false) {
         Display.RenderTarget = target;
         Display.Viewport = new(0,0,target.Width,target.Height);
         Display.ScissorRectangle = new(0,0,target.Width,target.Height);
@@ -190,6 +190,7 @@ internal sealed class FactoryPreview : ILineWorld {
             BlocksManager.Blocks[Terrain.ExtractContents(value)].DrawBlock(m_batch,value,tint,1,ref transform,m_env);
         }
         foreach (var (p,material) in m_structure) {
+            if (cutaway && p.Y > 1) continue;
             Color tint = m_feet.Contains(p) ? material.Tint * new Color(205,205,205) : material.Tint;
             Block(material.Block,p,tint);
         }
@@ -206,10 +207,11 @@ internal sealed class FactoryPreview : ILineWorld {
                     foreach (int x in new[]{-1,17}) Block(Terrain.MakeBlockValue(StoneBrickBlock.Index),new(x,y,z),new Color(156,169,179));
         }
         foreach (var p in m_motors.Keys) Block(DevicesBlockManager.GetDeviceValue("CreativeEngineDevice",1),p,Color.White);
-        foreach (var (p,fan) in m_blowers) Block(DevicesBlockManager.GetDeviceValue("AirBlowerDevice",fan.IsWorking()?5:1),p,Color.White);
+        foreach (var (p,fan) in m_blowers) if (!cutaway || p.Y<=1) Block(DevicesBlockManager.GetDeviceValue("AirBlowerDevice",fan.IsWorking()?5:1),p,Color.White);
         foreach (var p in m_inputs.Keys) Block(Terrain.MakeBlockValue(ChestBlock.Index,0,1),p,Color.White);
         foreach (var p in m_outputs.Keys) Block(Terrain.MakeBlockValue(ChestBlock.Index),p,Color.White);
         foreach (var s in m_line.Stations) {
+            if (cutaway && s.Position.Y > 1) continue;
             Matrix origin = Matrix.CreateTranslation(new Vector3(s.Position));
             BlocksManager.DrawMeshBlock(m_batch,WorkshopMeshes.Body(s.Kind,s.Frame),WorkshopMeshes.Skin,Color.White,1,ref origin,m_env);
             Matrix world = s.Frame.Basis * Matrix.CreateTranslation(new Vector3(s.Position)+new Vector3(.5f,0,.5f));

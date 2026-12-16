@@ -142,5 +142,6 @@ def fastener(at,axis='Y'):
     lathe('M12 socket',at,axis,[(-.009,.023),(.009,.023)],'zinc',('bolt','bolt'),6)
 
 src('components.py')
+src('controls.py')
 src('surfaces.py')
 src('export.py')

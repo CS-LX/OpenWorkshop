@@ -54,4 +54,28 @@
     "bca"
     " aa"
   </Recipe>
+  <Recipe Result="WorkshopBlock:48" ResultCount="2" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" c="stick" Description="[WorkshopProbe]">
+    "  a"
+    " bc"
+    "aa "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:52" ResultCount="8" RequiredHeatLevel="0" a="ironingot" b="I-Rubber" Description="[WorkshopCable]">
+    "bbb"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:56" ResultCount="2" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" Description="[WorkshopFork]">
+    "b b"
+    "aba"
+    " a "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:60" ResultCount="2" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="ironingot" Description="[WorkshopStop]">
+    "baa"
+    "c b"
+    "cc "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:512" ResultCount="6" RequiredHeatLevel="0" a="ironingot" b="I-IronPlate" Description="[WorkshopPushrod]">
+    " a "
+    " b "
+    " a "
+  </Recipe>
 </Recipes>

@@ -56,7 +56,25 @@
     "Load": "整线负载",
     "Vertical": "竖直轴",
     "EastWest": "东西轴",
-    "NorthSouth": "南北轴"
+    "NorthSouth": "南北轴",
+    "Probe": "滚轮探杆",
+    "Cable": "机械推拉索",
+    "Fork": "离合拨叉",
+    "Stop": "升降挡停器",
+    "ProbeGuide": "贴在直行带、辊道或取料台侧面。工件经过出口滚轮就拉索，潜行空手点击切换为积料模式，等工件停在出口 0.35 秒才拉索。空手点击转向。",
+    "CableGuide": "贴着探杆或执行器的侧面、背面铺设。相邻索可转弯、分叉和上下连接。任一探杆拉紧，整条索联动。点击查看松紧。",
+    "ForkGuide": "贴在直通或变速联轴座的轴线侧面，索拉紧时分离轴爪，回松时恢复原挡。潜行空手点击反转动作。手动脱开优先。",
+    "StopGuide": "贴着直行带、辊道或取料台的侧面。索拉紧时挡住下一件，取料台暂停取料。潜行空手点击反转动作。空手点击转向。",
+    "Held": "机械联锁已动作",
+    "NoTarget": "没有对准可用的侧面",
+    "Pulled": "索已拉紧",
+    "Slack": "索已放松",
+    "JamMode": "积料触发 · 出口停留 0.35 秒",
+    "TouchMode": "经过滚轮即触发",
+    "SpringOn": "松索动作，拉紧释放",
+    "PullOn": "拉紧动作，松索释放",
+    "Pushrod": "刚性控制连杆",
+    "PushrodGuide": "只沿两端传递推拉，侧面相邻的控制索互不干扰。空手点击切换横向、纵向和竖向。拐弯或分支处换用推拉索。"
   },
   "IECraftingRecipes": {
     "Descriptions": {
@@ -71,7 +89,12 @@
       "WorkshopBelt": "绿面连续带",
       "WorkshopRod": "冷拉钢传动杆",
       "WorkshopFlywheel": "铸钢飞轮座",
-      "WorkshopOutlet": "机械输出法兰"
+      "WorkshopOutlet": "机械输出法兰",
+      "WorkshopProbe": "滚轮探杆",
+      "WorkshopCable": "机械推拉索",
+      "WorkshopFork": "离合拨叉",
+      "WorkshopStop": "升降挡停器",
+      "WorkshopPushrod": "刚性控制连杆"
     }
   }
 }

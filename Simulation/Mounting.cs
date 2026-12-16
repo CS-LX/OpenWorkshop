@@ -19,12 +19,12 @@ internal readonly record struct Mounting(int Index) {
     public Mounting Next => new((Index & ~3) | ((Index+1) & 3));
 
     public static IEnumerable<Mounting> All(Part kind) {
-        if (kind == Part.Rod) return [For(kind,0),For(kind,1),For(kind,4)];
+        if (kind.IsBar()) return [For(kind,0),For(kind,1),For(kind,4)];
         return Enumerable.Range(0,kind.HasBase() ? Count : 4).Select(i => new Mounting(i));
     }
 
     public static Mounting For(Part kind, int face, int up = 4) {
-        if (kind == Part.Rod) return new(Layout.RodAxis(face) == 4 ? 16 : face & 1);
+        if (kind.IsBar()) return new(Layout.RodAxis(face) == 4 ? 16 : face & 1);
         if (!kind.HasBase()) return new(face & 3);
         if ((uint)face >= 6) face &= 3;
         if ((uint)up >= 6 || face == up || face == Layout.Opposite(up))

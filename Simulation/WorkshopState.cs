@@ -9,7 +9,7 @@ internal static class WorkshopState {
         ValuesDictionary records = new();
         int count = 0;
         foreach (Station s in stations) {
-            if (s.Kind != Part.Shaft && !s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
+            if (s.Kind != Part.Shaft && !s.Reversed && s.Pull == 0 && s.Dwell == 0 && s.Feeler == 0 && !s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
                 s.Ratio == Ratio.Direct && s.Winding == 0 && s.Speed == 0 && s.Turns == 0) continue;
             ValuesDictionary data = new();
             data.SetValue("Point", s.Position);
@@ -19,11 +19,17 @@ internal static class WorkshopState {
             data.SetValue("Turns", s.Turns);
             data.SetValue("Speed", s.Speed);
             if (s.Kind == Part.Shaft) {
-                data.SetValue("Coupling", (int)s.Coupling);
+                data.SetValue("Coupling", (int)s.ManualCoupling);
                 if (s.Coupling == Coupling.Neutral) {
                     data.SetValue("FreePhase", s.FreePhase);
                     data.SetValue("Resume", (int)s.ResumeCoupling);
                 }
+            }
+            if (s.Kind.IsControl()) {
+                data.SetValue("Reverse", s.Reversed);
+                data.SetValue("Pull", s.Pull);
+                data.SetValue("Dwell", s.Dwell);
+                data.SetValue("Follower", s.Feeler);
             }
             if (s.Kind == Part.Drive) {
                 data.SetValue("Wind", s.Winding);
@@ -62,6 +68,10 @@ internal static class WorkshopState {
                 Coupling = (Part)type == Part.Shaft
                     ? (Coupling)Math.Clamp(data.GetValue("Coupling", (int)Coupling.Distributor), 0, (int)Coupling.Neutral)
                     : Coupling.Straight,
+                Reversed = data.GetValue("Reverse", false),
+                Pull = Math.Clamp(data.GetValue("Pull", 0f), 0, 1),
+                Feeler = Math.Clamp(data.GetValue("Follower", 0f), 0, 1),
+                Dwell = Math.Clamp(data.GetValue("Dwell", 0), 0, Interlocks.Delay),
                 FreePhase = data.GetValue("FreePhase", 0f),
                 ResumeCoupling = (Coupling)Math.Clamp(data.GetValue("Resume", 0), 0, (int)Coupling.Distributor),
                 Winding = Math.Clamp(data.GetValue("Wind", 0f), 0, 18),

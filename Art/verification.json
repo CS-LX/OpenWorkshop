@@ -1,8 +1,8 @@
 {
   "density": 64,
   "atlas": 1024,
-  "charts": 1808,
-  "closed_parts": 159,
+  "charts": 2209,
+  "closed_parts": 198,
   "groups": {
     "Drive": {
       "objects": 4,
@@ -167,10 +167,66 @@
     "Signal": {
       "objects": 1,
       "faces": 36
+    },
+    "Probe": {
+      "objects": 7,
+      "faces": 194
+    },
+    "Feeler": {
+      "objects": 2,
+      "faces": 70
+    },
+    "Follower": {
+      "objects": 2,
+      "faces": 102
+    },
+    "Stop": {
+      "objects": 5,
+      "faces": 107
+    },
+    "Gantry": {
+      "objects": 2,
+      "faces": 73
+    },
+    "Blade": {
+      "objects": 2,
+      "faces": 86
+    },
+    "Fork": {
+      "objects": 6,
+      "faces": 196
+    },
+    "Yoke": {
+      "objects": 4,
+      "faces": 95
+    },
+    "Cable": {
+      "objects": 1,
+      "faces": 36
+    },
+    "Sheath": {
+      "objects": 1,
+      "faces": 52
+    },
+    "FerruleSlide": {
+      "objects": 1,
+      "faces": 36
+    },
+    "TripFlag": {
+      "objects": 2,
+      "faces": 40
+    },
+    "Pushrod": {
+      "objects": 3,
+      "faces": 112
+    },
+    "Plunger": {
+      "objects": 1,
+      "faces": 84
     }
   },
-  "polygons": 4371,
-  "max_relative_uv_error": 7.71e-05,
+  "polygons": 5256,
+  "max_relative_uv_error": 0.0001117,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0
 }

@@ -56,7 +56,25 @@
     "Load": "Line load",
     "Vertical": "Vertical axis",
     "EastWest": "East-west axis",
-    "NorthSouth": "North-south axis"
+    "NorthSouth": "North-south axis",
+    "Probe": "Roller feeler",
+    "Cable": "Push-pull cable",
+    "Fork": "Clutch fork",
+    "Stop": "Retractable stop",
+    "ProbeGuide": "Fit beside a belt, plain roller or feeder. The exit roller pulls the cable on contact. Crouch and tap empty-handed for a 0.35 s backup delay. Tap to turn.",
+    "CableGuide": "Route along the side or back of a feeler or actuator. Cables bend, branch and climb. Any feeler can pull the run. Tap to inspect.",
+    "ForkGuide": "Fit across a straight or geared coupling. Pull to disengage, release to restore its ratio. Crouch and tap to invert. Manual neutral takes priority.",
+    "StopGuide": "Fit beside a belt, plain roller or feeder. A pull stops the next item and suspends extraction. Crouch and tap to invert. Tap to rotate.",
+    "Held": "Mechanically held",
+    "NoTarget": "Align with a compatible side",
+    "Pulled": "Cable under tension",
+    "Slack": "Cable slack",
+    "JamMode": "Backup · 0.35 s at exit",
+    "TouchMode": "On roller contact",
+    "SpringOn": "Apply on slack, release on pull",
+    "PullOn": "Apply on pull, release on slack",
+    "Pushrod": "Rigid pushrod",
+    "PushrodGuide": "Transmits only through the two ends. Tap to cycle between three axes. Use cable at turns and branches."
   },
   "IECraftingRecipes": {
     "Descriptions": {
@@ -71,7 +89,12 @@
       "WorkshopBelt": "Continuous belt",
       "WorkshopRod": "Steel line shaft",
       "WorkshopFlywheel": "Flywheel stand",
-      "WorkshopOutlet": "Power take-off"
+      "WorkshopOutlet": "Power take-off",
+      "WorkshopProbe": "Roller feeler",
+      "WorkshopCable": "Push-pull cable",
+      "WorkshopFork": "Clutch fork",
+      "WorkshopStop": "Retractable stop",
+      "WorkshopPushrod": "Rigid pushrod"
     }
   }
 }

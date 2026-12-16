@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
@@ -32,7 +32,7 @@
     </PropertyGroup>
     <Message Condition="!Exists('$(_WorkshopConfig)')" Importance="High"
              Text="[OpenWorkshop] Local package only. Configure Tools/pack.config.json to deploy to Mods." />
-    <Exec Condition="Exists('$(_WorkshopConfig)')"
+    <Exec Condition="Exists('$(_WorkshopConfig)') and '$(OpenWorkshopSkipDeploy)' != 'true'"
           Command="$(_WorkshopShell) -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)Tools/pack.ps1&quot; -BuildOutputDir &quot;$(TargetDir).&quot; -Configuration &quot;$(Configuration)&quot;" />
   </Target>
 </Project>

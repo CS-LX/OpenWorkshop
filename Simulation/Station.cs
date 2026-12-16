@@ -3,8 +3,8 @@ using Engine;
 namespace OpenWorkshop;
 
 // These numeric values are saved in block data. Append future parts at the end.
-internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet }
-internal enum Condition { Idle, Coasting, Running, Stalled, NoRam, Conflict, Waiting, Working, Blocked, NoRecipe, GearConflict, NeedEngine, UnderSpeed }
+internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet, Probe, Cable, Fork, Stop, Pushrod }
+internal enum Condition { Idle, Coasting, Running, Stalled, NoRam, Conflict, Waiting, Working, Blocked, NoRecipe, GearConflict, NeedEngine, UnderSpeed, Held, NoTarget, Slack, Pulled }
 internal enum Ratio { Direct, Low, High }
 // Stored by number. The front of a geared coupling is identified by the arrow on its bearing.
 internal enum Coupling { Straight, Reduce, Multiply, Distributor, Neutral }
@@ -29,6 +29,8 @@ internal static class Layout {
     public static int Opposite(int port) => port < 4 ? port ^ 2 : port ^ 1;
     public static int RodAxis(int face) => face is 4 or 5 ? 4 : face & 1;
     public static bool HasBase(this Part kind) => kind is Part.Drive or Part.Shaft or Part.Flywheel or Part.Outlet;
+    public static bool IsControl(this Part kind) => kind is Part.Probe or Part.Cable or Part.Fork or Part.Stop or Part.Pushrod;
+    public static bool IsBar(this Part kind) => kind is Part.Rod or Part.Pushrod;
     public static bool IsRotor(this Part kind) => kind == Part.Rod || kind.HasBase();
     public static bool IsTable(this Part kind) => kind is Part.Roller or Part.Platen or Part.Breaker or Part.Junction or Part.Feeder or Part.Belt;
     public static float Pitch(this Part kind) => kind switch {
@@ -50,7 +52,20 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public Point3 Forward => Position + Layout.Steps[Face];
     public float Turns;
     public float Speed;
-    public Coupling Coupling;
+    // The manual selector stays where the player left it while a fork holds the jaws apart.
+    public Coupling ManualCoupling;
+    public Coupling Coupling {
+        get => Kind == Part.Shaft && Interlocked ? Coupling.Neutral : ManualCoupling;
+        set => ManualCoupling = value;
+    }
+    public bool Interlocked;
+    public int CablePorts;
+    public bool Reversed; // Probe: sustained contact only. Actuators: spring applied.
+    public float Pull;
+    public float Feeler;
+    public int Dwell;
+    public Station? ControlTarget;
+    public float Throw => Reversed && Kind is Part.Fork or Part.Stop ? 1 - Pull : Pull;
     public Coupling ResumeCoupling;
     public int Ports;
     public int FreePorts; // Fitted to an open clutch without transmitting torque.
@@ -76,6 +91,7 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public bool HasPort(int port) => (Ports & (1 << port)) != 0;
     public bool HasFitting(int port) => ((Ports | FreePorts) & (1 << port)) != 0;
     public bool Accepts(int port) => Kind switch {
+        _ when Kind.IsControl() => false,
         Part.Shaft => Coupling == Coupling.Distributor || port == Layout.Opposite(Face) || port == Face && Coupling != Coupling.Neutral,
         Part.Rod or Part.Flywheel => port == Face || port == Layout.Opposite(Face),
         Part.Outlet => port == Layout.Opposite(Face),
@@ -94,6 +110,8 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public int Entry;
     public int Exit;
     public float Travel;
+    // Reserve the last .2 block for the front half of the stock at a chest or open end.
+    public float Handoff = .5f;
     public bool Released;
     public bool Rejected;
     public Condition State;
@@ -132,6 +150,7 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
 
     public void Turn(int face, int? up = null) {
         Frame = Mounting.For(Kind,face,up ?? Frame.Up);
+        if (Kind == Part.Probe) { Dwell = 0; Feeler = 0; }
         if (Released) {
             Exit = Face;
             Travel = 0;
