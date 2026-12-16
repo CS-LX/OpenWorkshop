@@ -8,3 +8,6 @@
 __pycache__/
 *.py[cod]
 TestResults/
+
+# Local game installation
+Tools/pack.config.json

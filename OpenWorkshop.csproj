@@ -15,7 +15,7 @@
     <InternalsVisibleTo Include="OpenWorkshop.Tests" />
     <InternalsVisibleTo Include="WorkshopPreview" />
   </ItemGroup>
-  <Target Name="PackWorkshop" AfterTargets="Build" Condition="'$(Configuration)' != 'Test'">
+  <Target Name="PackWorkshop" AfterTargets="Build" Condition="'$(Configuration)' != 'Test' and '$(OpenWorkshopSkipPack)' != 'true'">
     <ItemGroup>
       <_Files Include="modinfo.json;icon.png;OpenWorkshop.csv;OpenWorkshop.xdb;OpenWorkshop.ier;Assets/**/*" />
     </ItemGroup>
@@ -24,5 +24,15 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(IntermediateOutputPath)scmod" />
     <Copy SourceFiles="@(_Files)" DestinationFiles="@(_Files->'$(IntermediateOutputPath)scmod/%(Identity)')" />
     <ZipDirectory SourceDirectory="$(IntermediateOutputPath)scmod" DestinationFile="$(TargetDir)OpenWorkshop.scmod" Overwrite="true" />
+    <!-- The previewer also needs the local package on machines without a game installation. -->
+    <PropertyGroup>
+      <_WorkshopConfig>$(ProjectDir)Tools/pack.config.json</_WorkshopConfig>
+      <_WorkshopShell Condition="'$(OS)' == 'Windows_NT'">powershell</_WorkshopShell>
+      <_WorkshopShell Condition="'$(OS)' != 'Windows_NT'">pwsh</_WorkshopShell>
+    </PropertyGroup>
+    <Message Condition="!Exists('$(_WorkshopConfig)')" Importance="High"
+             Text="[OpenWorkshop] Local package only. Configure Tools/pack.config.json to deploy to Mods." />
+    <Exec Condition="Exists('$(_WorkshopConfig)')"
+          Command="$(_WorkshopShell) -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)Tools/pack.ps1&quot; -BuildOutputDir &quot;$(TargetDir).&quot; -Configuration &quot;$(Configuration)&quot;" />
   </Target>
 </Project>

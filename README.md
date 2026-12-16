@@ -10,7 +10,7 @@
 
 ## 先压出第一块钢板
 
-在使用 Survivalcraft API 1.9.5.1 的宿主中，将 OpenWorkshop.scmod 与工业时代 2 1.0.0.2、RecipaediaEX 2.0.0.3 放在同一 Mods 目录，并保留工业时代 2 已有依赖。创造模式在工业设备分类查找。生存模式可以在配方图鉴按下图名称找材料。第一套工位只需铁锭、钢锭、木棍和钢齿轮，暂时不需要发动机和高级塑料。
+在使用 Survivalcraft API 1.9.5.1 的宿主中，将 OpenWorkshop.scmod 与工业时代 2 1.0.0.2、RecipaediaEX 2.0.0.3 放在同一 Mods 目录，并保留工业时代 2 已有依赖。创造模式在「机器」分类查找，直杆的名称是「冷拉钢传动杆」。生存模式可以在配方图鉴按下图名称找材料。第一套工位只需铁锭、钢锭、木棍和钢齿轮，暂时不需要发动机和高级塑料。
 
 1. 在同一高度排三个相邻方块。左边放手摇驱动座，中间放偏心冲头，右边放不锈钢平砧。让冲头顶部的黑箭头指向平砧。空手点击空台或冲头能转向。
 2. 拿钢锭点平砧，再点驱动座一次。手轮带动偏心轮，连杆推动压臂。钢锭第一下变薄，第二下成板，冲头抬起后出料。
@@ -112,6 +112,16 @@
 [按任务查阅制作与验收资料](CONTRIBUTING.md)。新增部件或调整模型、贴图、UV、接口、动画、特效时，先读[美术设计规范](docs/美术设计规范.md)，再按[美术与装配](Art/README.md)重建资源。对照[玩家视角](Art/Operator.png)和[双跨车间](Art/Factory.png)，检查运行时还能否一眼分清工件、动力和出口。
 
 ## 构建与复验
+
+### 自动部署到游戏
+
+将 [Tools/pack.config.example.json](Tools/pack.config.example.json) 复制为同目录下的 `pack.config.json`。把 `ModsFolder` 设为与工业时代 2 相同的游戏 Mods 目录，`ModFileName` 保留 `OpenWorkshop`，不带扩展名。本机配置由 Git 忽略。
+
+构建 Debug 或 Release 时，项目先在输出目录生成 `OpenWorkshop.scmod`，再由 [部署脚本](Tools/pack.ps1) 将同一份包复制到 Mods。日志显示 `[OpenWorkshop]` 和目标路径后，重新启动游戏即可加载。若文件被占用，请退出游戏后重新构建。未配置时仅生成本地包，仍可运行独立预览。
+
+`Test` 配置和 `-p:OpenWorkshopSkipPack=true` 都跳过本项目的打包和部署。需要将已构建的包另存到其他目录时，可单独运行部署脚本并传入 `-BuildOutputDir` 和 `-ArtifactDir`，这次复制不会读取本机游戏路径。
+
+### 构建与预览命令
 
 在工业时代 2 主仓库根目录运行。测试配置只做逻辑验证。第二条命令使用已经构建好的工业时代 2 和 RecipaediaEX Debug 依赖，若是全新检出，请先按仓库指南构建这两个项目。
 
