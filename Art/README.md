@@ -35,6 +35,14 @@
 - 联轴座的轴爪、弹性嵌件、变速套和分动壳独立装配。粗黄线跟随各自的转角。离合断开时两侧轴爪分离，白色轴承座保持静止。变速套宽的一端靠近较慢的轴爪。
 - [传动演示](Linkage.mp4) 由宿主渲染器拍摄。切到轴侧时注意第二根轴的缝隙和指示灯。下游滑停后，第一根轴的黄线仍在转动。
 
+## 轴线与接口
+
+[联轴座接法对照](Coupling.png) · [引擎带动冲压和鼓风支路](Transmission.mp4)
+
+- 直通、变速和离合使用双轴承座。六向分动换成独立的铸造箱，六组法兰的本地轴线与运行时的六个端口逐一对应。蓝灰色端盖只覆盖空口。主轴穿过方块中心，六个方向使用相同的半格轴头，与创造引擎的蓝色接口对中。输送台用短轴承接入，避开工件通道。
+- 直杆与接套使用无漆钢材，靠切面明暗与细微拉丝显示转动。两格之间的夹套由其中一格绘制一次。旋转的五辐飞轮和静止的轴承座分开建模。输出法兰用顶盖箭头及带螺孔的圆盘标明朝向。
+- 重新生成接法对照前，先运行普通和 `-Transmission` 两套预览，再运行下方的图册脚本。对照图来自模型在宿主渲染器中的正面和底面视角。
+
 ## 重建
 
 在仓库根目录使用 Blender 5.0 的后台模式。运行脚本会更新本目录的装配、UV 检查图、验证结果以及 Assets 下的运行时文件。
@@ -47,6 +55,7 @@ blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/bui
 
 ```powershell
 python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py
+ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Transmission/frame-%03d.png -frames:v 192 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Transmission.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Linkage/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Linkage.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Workshop.mp4
 ```

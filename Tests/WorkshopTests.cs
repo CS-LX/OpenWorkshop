@@ -16,7 +16,14 @@ public sealed class WorkshopTests {
             return item;
         }
         public Queue<int> Bin(int x, int z, params int[] stock) => Bins[new Point3(x, 5, z)] = new Queue<int>(stock);
-        public bool HasMechanicalPower(Point3 pos) => Motor;
+        public readonly HashSet<(Point3 Position, int Port)> PoweredFaces = [];
+        public readonly Dictionary<(Point3 Position, int Port),Station> Outlets = [];
+        public bool HasMechanicalPower(Point3 pos, int port) =>
+            Motor && port == 5 && Line.At(pos)?.Kind == Part.Drive || PoweredFaces.Contains((pos,port));
+        public void SetOutlet(Station s, bool connected) {
+            if (connected) Outlets.Add((s.Position,s.Face),s);
+            else Outlets.Remove((s.Position,s.Face));
+        }
         public FormingJob? Match(Part die, int value) => (die, value) switch {
             (Part.Platen, 11) => new(12, 1, 2),
             (Part.Breaker, 11) => new(13, 2, 3),
@@ -386,6 +393,8 @@ public sealed class WorkshopTests {
         y.Run(90);
         Motion.PoseParts(shaft,y.Line,poses);
         Assert.Equal(4,poses.Count(p => p.Name=="Axle"));
+        Assert.Equal(6,poses.Count(p => p.Name=="Socket"));
+        Assert.Equal(2,poses.Count(p => p.Name=="Blank"));
         Assert.Equal(front.Speed,side.Speed);
         Assert.Equal(front.Speed,top.Speed);
         Assert.True(top.Speed>0);
@@ -557,5 +566,215 @@ public sealed class WorkshopTests {
         }
         Assert.Equal(1,loaded.Impacts);
         Assert.True(free.Speed - branch.Speed > .02f);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void RodPicksUpFromEitherEndAndNeverFromItsSide(int port) {
+        var y = new Yard { Motor=false };
+        var delta = Layout.Steps[port];
+        var rod = y.Add(Part.Rod,0,0,port);
+        var tail = new Station(rod.Position-delta,Part.Rod,Layout.Opposite(port));
+        y.Line.Add(tail);
+        int side = port < 4 ? 4 : 0;
+        y.PoweredFaces.Add((rod.Position,side));
+        y.Run(60);
+        Assert.Equal(0,rod.Speed);
+        y.PoweredFaces.Add((rod.Position,port));
+        for (int i=0;i<80;i++) {
+            y.Run(1);
+            Assert.InRange(rod.Speed,.001f,1.7f);
+            Assert.Equal(rod.Speed,tail.Speed);
+            Assert.Equal(rod.Phase,tail.Phase);
+        }
+        Assert.Equal(1<<port,rod.MotorPorts);
+        Assert.Equal(Layout.RodAxis(port),rod.Face);
+        Assert.True(rod.EngineDriven);
+        var poses = new List<Pose>();
+        int ferrules = 0;
+        foreach (var part in y.Line.Stations) {
+            Motion.PoseParts(part,y.Line,poses);
+            ferrules += poses.Count(p => p.Name == "Ferrule");
+        }
+        Assert.Equal(1,ferrules);
+        var root = new TemplatesDatabase.ValuesDictionary();
+        WorkshopState.Write(root,y.Line.Stations);
+        var restored = new Yard { Motor=false };
+        foreach (var station in WorkshopState.Read(root)) restored.Line.Add(station);
+        Assert.Equal(rod.Face,restored.Line.At(rod.Position)!.Face);
+        Assert.Equal(rod.Speed,restored.Line.At(rod.Position)!.Speed);
+        y.Line.Rotate(tail,side);
+        y.Run(60);
+        Assert.Equal(0,tail.Speed);
+        Assert.True(rod.Speed>0);
+        Assert.False(rod.HasPort(Layout.Opposite(port)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void DistributorHasSixPhysicalSocketsOnlyAndExactlyOneCoverPerIdlePort(int face) {
+        var y = new Yard { Motor=false };
+        Station transfer = y.Add(Part.Shaft,0,0,face);
+        List<Pose> poses = [];
+        Motion.PoseParts(transfer,y.Line,poses);
+        Assert.Contains(poses,p => p.Name=="BearingPair");
+        Assert.DoesNotContain(poses,p => p.Name=="Socket");
+        y.Line.SetCoupling(transfer,Coupling.Distributor);
+        for (int count=0;count<=6;count++) {
+            if (count>0) {
+                int port = count-1;
+                var rod = new Station(transfer.Position+Layout.Steps[port],Part.Rod,port);
+                y.Line.Add(rod);
+                if (port==0) y.PoweredFaces.Add((rod.Position,port));
+            }
+            y.Run(30);
+            Motion.PoseParts(transfer,y.Line,poses);
+            Assert.DoesNotContain(poses,p => p.Name is "BearingPair" or "Jaw");
+            Assert.Equal(6,poses.Count(p => p.Name=="Socket"));
+            Assert.Equal(6-count,poses.Count(p => p.Name=="Blank"));
+            Assert.Equal(count,poses.Count(p => p.Name=="Axle"));
+            for (int port=0;port<6;port++) {
+                var direction = new Vector3(Layout.Steps[port]);
+                bool IsAligned(Pose p) => Vector3.Dot(Vector3.TransformNormal(Vector3.UnitZ,
+                    p.Matrix * WorkshopMeshes.Basis(face)),direction) > .999f;
+                Assert.Single(poses,p => p.Name=="Socket" && IsAligned(p));
+                Assert.Equal(port>=count,poses.Any(p => p.Name=="Blank" && IsAligned(p)));
+                if (port>=count) continue;
+                var axle = Assert.Single(poses,p => p.Name=="Axle" && IsAligned(p));
+                var rod = y.Line.At(transfer.Position+Layout.Steps[port])!;
+                Assert.True(rod.Speed>0);
+                Assert.Equal(transfer.Speed,rod.Speed);
+                var end = Vector3.Transform(Vector3.UnitZ*.5f, axle.Matrix*WorkshopMeshes.Basis(face));
+                var expected = Vector3.UnitY*.5f + direction*.5f;
+                Assert.True(Vector3.Distance(end,expected)<.0001f);
+                var rodPoses = new List<Pose>();
+                Motion.PoseParts(rod,y.Line,rodPoses);
+                var bar = Assert.Single(rodPoses,p => p.Name=="RodBar");
+                var local = Vector3.UnitZ * (rod.Face==port ? -.5f : .5f);
+                var rodEnd = direction + Vector3.Transform(local, bar.Matrix*WorkshopMeshes.Basis(rod.Face));
+                Assert.True(Vector3.Distance(end,rodEnd)<.0001f);
+            }
+        }
+        y.Line.Remove(transfer.Position-Point3.UnitY);
+        y.Run(1);
+        Motion.PoseParts(transfer,y.Line,poses);
+        Assert.Single(poses,p => p.Name=="Blank");
+        Assert.DoesNotContain(poses,p => p.Name=="Axle" &&
+            Vector3.TransformNormal(Vector3.UnitZ,p.Matrix).Y < -.999f);
+        y.Line.SetCoupling(transfer,Coupling.Straight);
+        y.Run(1);
+        Motion.PoseParts(transfer,y.Line,poses);
+        Assert.DoesNotContain(poses,p => p.Name is "Socket" or "Blank" or "Manifold");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void HorizontalDriveMeetsCentreOfTableBearingWithoutEnteringTheWeb(int face) {
+        var y = new Yard();
+        var step = Layout.Steps[face];
+        var belt = y.Add(Part.Belt,0,0,(face+1)%4);
+        var rod = new Station(belt.Position+step,Part.Rod,face);
+        y.Line.Add(rod);
+        y.PoweredFaces.Add((rod.Position,face));
+        y.Run(30);
+        Assert.True(belt.Speed>0);
+        List<Pose> poses = [];
+        Motion.PoseParts(belt,y.Line,poses);
+        Assert.Single(poses,p => p.Name=="TableBearing");
+        Assert.DoesNotContain(poses,p => p.Name=="Axle");
+        var journal = Assert.Single(poses,p => p.Name=="TableStub");
+        var end = Vector3.Transform(Vector3.UnitZ*.5f,journal.Matrix*WorkshopMeshes.Basis(belt.Face));
+        Assert.True(Vector3.Distance(end,Vector3.UnitY*.5f+new Vector3(step)*.5f)<.0001f);
+        y.Line.Remove(rod.Position);
+        y.Run(1);
+        Motion.PoseParts(belt,y.Line,poses);
+        Assert.DoesNotContain(poses,p => p.Name is "TableBearing" or "TableStub");
+    }
+
+    [Fact] public void FlywheelStoresWorkButDoesNotGeneratePower() {
+        var light = new Yard { Motor=false };
+        var heavy = new Yard { Motor=false };
+        foreach (Yard y in new[]{light,heavy}) {
+            y.Add(Part.Rod,0,0);
+            y.Add(y == heavy ? Part.Flywheel : Part.Rod,0,1);
+            y.Add(Part.Belt,0,2);
+            y.PoweredFaces.Add((new(0,5,0),2));
+            y.Run(10);
+        }
+        Station a = light.Line.At(new(0,5,0))!, b = heavy.Line.At(new(0,5,0))!;
+        Assert.True(a.Speed > b.Speed);
+        foreach (Yard y in new[]{light,heavy}) {
+            y.Run(240);
+            y.PoweredFaces.Clear();
+            y.Run(48);
+        }
+        Assert.Equal(0,a.Speed);
+        Assert.True(b.Speed>0);
+        Assert.Equal(Condition.Coasting,b.State);
+        Assert.False(b.EngineDriven);
+        heavy.Run(500);
+        Assert.Equal(0,b.Speed);
+    }
+
+    [Fact] public void OutletRequiresEngineAndMinimumSpeedAndDisconnectsWithTheInput() {
+        var y = new Yard { Motor=false };
+        var drive = y.Add(Part.Drive,0,-1);
+        var shaft = y.Add(Part.Shaft,0,0);
+        var rod = y.Add(Part.Rod,0,1);
+        var outlet = y.Add(Part.Outlet,0,2);
+        drive.Wind();
+        y.Run(100);
+        Assert.True(rod.Speed>0);
+        Assert.False(outlet.Delivering);
+        Assert.Equal(Condition.NeedEngine,outlet.State);
+        y.Motor = true;
+        y.Run(100);
+        Assert.True(outlet.Delivering);
+        Assert.InRange(rod.LoadFraction,.01f,1f);
+        y.Line.SetCoupling(shaft,Coupling.Reduce);
+        drive.Ratio = Ratio.Low;
+        y.Run(150);
+        Assert.Equal(Condition.UnderSpeed,outlet.State);
+        Assert.False(outlet.Delivering);
+        drive.Ratio = Ratio.Direct;
+        y.Run(100);
+        Assert.True(outlet.Delivering);
+        y.Line.Remove(rod.Position);
+        y.Run(1);
+        Assert.False(outlet.Delivering);
+        y.Line.Rotate(outlet,1);
+        Assert.False(y.Outlets.ContainsKey((outlet.Position,0)));
+        Assert.Same(outlet,y.Outlets[(outlet.Position,1)]);
+        y.Line.Remove(outlet.Position);
+        Assert.Empty(y.Outlets);
+    }
+
+    [Fact] public void PairedInputsOnOneEngineDoNotDuplicateItsTorque() {
+        var y = new Yard { Motor=false };
+        var one = y.Add(Part.Rod,0,1);
+        y.Add(Part.Rod,1,0,1);
+        foreach (Point3 p in new Point3[]{new(0,5,2),new(2,5,2),new(2,5,0)}) {
+            var box = y.Add(Part.Shaft,p.X,p.Z);
+            y.Line.SetCoupling(box,Coupling.Distributor);
+        }
+        y.Add(Part.Rod,1,2,1);
+        y.Add(Part.Rod,2,1);
+        y.PoweredFaces.Add((one.Position,2));
+        y.Run(150);
+        float speed = one.Speed;
+        y.PoweredFaces.Add((new(1,5,0),3));
+        y.Run(150);
+        Assert.Equal(speed,one.Speed,4);
     }
 }

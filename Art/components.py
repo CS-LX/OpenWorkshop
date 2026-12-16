@@ -1,4 +1,6 @@
 """Manufacturing profiles. Pivot frames and clearances match Motion.PoseParts."""
+# Every rotary input and output meets the centre of the mating block face.
+AXIS = .5
 def foundation():
     sweep('Cast sole and register',(0,0,0),'Y',chamfer(.964,.936,.054),
           [(0,.954),(.041,1),(.092,1),(.114,.936),(.197,.936),(.218,.90)],
@@ -25,7 +27,7 @@ sweep('Gearmotor casting',(0,.511,0),'Z',chamfer(.881,.593,.064),
       [(-.426,.94),(-.397,1),(-.361,1),(-.35,.981),(.208,.981),(.221,1),(.254,1),(.275,.935)],
       ['edge','steel','iron',{'*':'enamel',2:'vent',4:'cover',6:'vent'},'edge','steel','zinc'],
       ('fan','cover'))
-lathe('Front bearing',(0,.49,.266),'Z',[(0,.247),(.036,.247),(.046,.215),(.046,.116),(.061,.116)],
+lathe('Front bearing',(0,AXIS,.266),'Z',[(0,.247),(.036,.247),(.046,.215),(.046,.116),(.061,.116)],
       ['iron','zinc','metal','dark'],('iron','satin'),16)
 press('Recessed contact strip',(0,.807,.048),'Y',chamfer(.213,.087,.016),.018,'iron',('iron','panel'))
 start('Wheel')
@@ -44,16 +46,22 @@ lathe('Free-running handle',(0,.278,0),'Z',[(.065,.018),(.105,.018),(.116,.033),
       ['machined','dark','knurl','dark'],('iron','dark'),10)
 
 start('Shaft')
-sweep('Pillow block base',(0,0,0),'Y',chamfer(.751,.779,.048),
-      [(0,1),(.049,1),(.081,.923),(.144,.923),(.172,.868)],['iron','edge','apron','steel'])
+# Split sole plates leave a clear passage for a downwards line shaft.
+for x in (-.272,.272):
+    sweep('Bed runner',(x,0,0),'Y',chamfer(.184,.75,.028),
+          [(0,.94),(.018,1),(.061,1),(.086,.91)],['iron','steel','edge'],('iron','zinc'))
+start('BearingPair')
+sweep('Two-port pillow block',(0,0,0),'Y',chamfer(.712,.696,.043),
+      [(.078,.973),(.099,1),(.145,1),(.172,.944)],['iron','apron','steel'])
 for z in (-.233,.233):
-    profile=[(-.306,.163),(.306,.163),(.306,.234),(.232,.277),(.185,.426),
-             (.135,.483),(.079,.508),(-.079,.508),(-.135,.483),(-.185,.426),(-.232,.277),(-.306,.234)]
+    profile=[(-.306,.163),(.306,.163),(.306,.237),(.239,.288),(.185,AXIS+.081),
+             (.135,AXIS+.138),(.079,AXIS+.163),(-.079,AXIS+.163),(-.135,AXIS+.138),
+             (-.185,AXIS+.081),(-.239,.288),(-.306,.237)]
     press('Split bearing saddle',(0,0,z),'Z',profile,.157,'enamel',('cast','cast'))
-    lathe('Bearing race',(0,.345,z),'Z',[(-.094,.128),(-.083,.153),(.083,.153),(.094,.128)],
+    lathe('Bearing race',(0,AXIS,z),'Z',[(-.094,.128),(-.083,.153),(.083,.153),(.094,.128)],
           ['steel','iron','steel'],('groove','groove'))
 # Fixed output indicator on the forward bearing cap. Each jaw is machined separately.
-press('Outlet index',(0,.511,.233),'Y',chamfer(.159,.149,.014),.01,'iron',('iron','headmark'))
+press('Outlet index',(0,AXIS+.166,.233),'Y',chamfer(.159,.149,.014),.01,'iron',('iron','headmark'))
 start('Jaw')
 lathe('Keyed half coupling',(0,0,0),'Z',[(-.386,.088),(-.372,.098),(-.139,.098),
       (-.139,.134),(-.123,.154),(-.048,.154),(-.034,.139),(-.034,.083),(-.022,.083)],
@@ -66,11 +74,83 @@ start('Planetary')
 lathe('Stepped ratio carrier',(0,0,0),'Z',[(-.041,.149),(-.035,.173),(-.014,.173),
       (-.006,.193),(.029,.193),(.041,.177)],['steel','iron','edge','zinc','steel'],('cast','cast'),16)
 start('Manifold')
-sweep('Bevel take-off housing',(0,0,0),'Z',chamfer(.389,.372,.062),
-      [(-.056,.88),(-.042,1),(.042,1),(.056,.88)],['edge','cast','steel'],('cast','cast'))
+# Cast cruciform transfer case. Six identical bolt circles, clear of the four corner webs.
+sweep('Bevel transfer case',(0,0,0),'Y',chamfer(.469,.469,.048),
+      [(-.218,.92),(-.197,1),(-.175,1),(-.166,.983),(.151,.983),(.16,1),(.198,1),(.218,.92)],
+      ['steel','iron','edge','enamel','edge','steel','zinc'],('cast','enamel'))
+for sx in (-1,1):
+    for sz in (-1,1):
+        # Splayed cast legs land on the runners without obstructing the lower socket.
+        lug=[(.175,-.188),(.177,-.13),(.229,-.13),(.255,-.205),(.29,-.345),
+             (.331,-.375),(.331,.081-AXIS),(.213,.081-AXIS),(.213,-.325)]
+        press('Corner foot',(0,0,.169*sz),'Z',[(sx*x,y) for x,y in lug],.094,'cast',('steel','steel'))
+start('Socket')
+lathe('Six-way port',(0,0,0),'Z',[(.195,.087),(.195,.147),(.236,.147),(.24,.161),(.26,.161),
+      (.267,.153),(.267,.123),(.294,.123),(.301,.113),(.301,.087)],
+      ['dark','iron','steel','zinc','edge','steel','cast','edge','groove','dark'],sides=12,closed=True)
+start('Blank')
+lathe('Removable dust cap',(0,0,0),'Z',[(.272,.082),(.301,.082),(.301,.111),
+      (.314,.111),(.323,.1),(.323,.082),(.319,.074)],
+      ['dark','iron','iron','steel','satin','iron'],('dark','cap'),12)
 start('Axle')
 lathe('Splined stub',(0,0,0),'Z',[(.161,.079),(.417,.079),(.427,.101),(.467,.101),(.479,.08),(.5,.08)],
-      ['machined','steel','key','metal','machined'],sides=10)
+      ['machined','steel','key','metal','machined'],sides=12)
+# The shaft meets a low table through a short end bearing. Keep the rotating stub
+# outside the material lane, above the existing folded side rail.
+start('TableBearing')
+press('Offset bearing seat',(0,0,.42),'Z',[(-.12,-.17),(.12,-.17),(.12,.037),
+      (.067,.106),(-.067,.106),(-.12,.037)],.114,'steel',('cast','cast'))
+start('TableStub')
+lathe('Short journal',(0,0,0),'Z',[(.455,.081),(.479,.092),(.491,.092),(.5,.08)],
+      ['iron','steel','machined'],('iron','machined'),12)
+
+# The rotating outer skin covers a smaller, stationary core at normal draw distance.
+start('Rod')
+lathe('Shaft core',(0,AXIS,0),'Z',[(-.491,.059),(-.483,.068),(.483,.068),(.491,.059)],
+      ['iron','steel','iron'],('groove','groove'),12)
+start('RodBar')
+lathe('Cold finished shaft',(0,0,0),'Z',[(-.5,.073),(-.493,.081),(.493,.081),(.5,.073)],
+      ['edge','shaftsteel','edge'],('bolt','bolt'),12)
+start('Ferrule')
+lathe('Clamping ferrule',(0,0,0),'Z',[(-.088,.093),(-.078,.109),(-.022,.109),(-.018,.104),
+      (.018,.104),(.022,.109),(.078,.109),(.088,.093),(.088,.082),(-.088,.082)],
+      ['steel','iron','metal','groove','metal','iron','steel','edge','dark','edge'],sides=12,closed=True)
+
+start('Flywheel')
+for z in (-.262,.262):
+    sweep('Flywheel pedestal',(0,0,z),'Y',chamfer(.665,.205,.037),
+          [(0,.93),(.02,1),(.078,1),(.096,.91)],['iron','steel','edge'],('iron','satin'))
+    shape=[(-.254,.086),(.254,.086),(.254,.151),(.193,.201),(.136,AXIS+.05),
+           (.078,AXIS+.122),(-.078,AXIS+.122),(-.136,AXIS+.05),(-.193,.201),(-.254,.151)]
+    press('Plummer block',(0,0,z),'Z',shape,.147,'cast',('enamel','enamel'))
+    lathe('Sealed bearing',(0,AXIS,z),'Z',[(-.096,.119),(-.081,.138),(.081,.138),(.096,.119)],
+          ['edge','steel','iron'],('groove','groove'))
+start('Rotor')
+lathe('Inertia ring',(0,0,0),'Z',[(-.093,.231),(-.116,.252),(-.116,.3),(-.097,.319),
+      (.097,.319),(.116,.3),(.116,.252),(.093,.231)],
+      ['iron','steel','edge','inertia','edge','steel','iron','groove'],sides=20,closed=True)
+arms=[]
+for j in range(5):
+    a=-j*2*pi/5
+    for x,y in ((-.071,.076),(-.036,.201),(-.048,.246),(.042,.246),(.031,.204)):
+        arms.append((x*math.cos(a)-y*math.sin(a),x*math.sin(a)+y*math.cos(a)))
+press('Dished five-spoke web',(0,0,0),'Z',arms,.098,'iron',('cast','cast'))
+lathe('Keyed arbor',(0,0,0),'Z',[(-.398,.085),(-.11,.085),(-.1,.119),(.1,.119),(.11,.085),(.398,.085)],
+      ['machined','steel','cast','steel','machined'],('bolt','bolt'))
+start('Outlet')
+sweep('PTO foot',(0,0,0),'Y',chamfer(.721,.684,.042),
+      [(0,.95),(.024,1),(.082,1),(.105,.902),(.126,.803),(.239,.803),(.26,.76)],
+      ['iron','steel','edge','iron','cast','edge'],('iron','satin'))
+sweep('PTO mounting case',(0,AXIS,0),'Z',chamfer(.538,.514,.064),
+      [(-.277,.923),(-.249,1),(-.211,1),(-.202,.977),(.193,.977),(.208,1),(.255,1),(.268,.91)],
+      ['edge','cast','iron',{'*':'enamel',2:'vent',6:'vent'},'iron','cast','edge'],('service','service'))
+press('Direction plate',(0,AXIS+.258,0),'Y',chamfer(.233,.327,.021),.018,'steel',('iron','headmark'))
+lathe('Output flange',(0,AXIS,0),'Z',[(.252,.172),(.277,.196),(.324,.196),(.34,.23),(.371,.23),(.382,.221)],
+      ['edge','cast','steel','iron','zinc'],('iron','flange'),16)
+start('OutputKey')
+lathe('Flanged take-off shaft',(0,0,0),'Z',[(-.402,.094),(-.292,.094),(-.275,.112),(.389,.112),
+      (.396,.13),(.439,.13),(.448,.092),(.5,.092)],['machined','steel','iron','edge','witness','metal','machined'],
+      ('bolt','bolt'),12)
 start('Roller')
 table()
 start('Drum')

@@ -41,4 +41,17 @@
     "b b"
     "ccc"
   </Recipe>
+  <Recipe Result="WorkshopBlock:36" ResultCount="6" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" Description="[WorkshopRod]">
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:40" ResultCount="1" RequiredHeatLevel="0" a="ironingot" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopFlywheel]">
+    "aba"
+    "bcb"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:44" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopOutlet]">
+    " aa"
+    "bca"
+    " aa"
+  </Recipe>
 </Recipes>

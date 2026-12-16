@@ -23,17 +23,21 @@ internal sealed class WorkshopLine(ILineWorld world) {
     public bool Conflicted(Point3 bed) => m_conflicts.Contains(bed);
     public void Add(Station station) {
         m_cells.Add(station.Position, station);
+        if (station.Kind == Part.Outlet) world.SetOutlet(station, true);
         m_dirty = true;
     }
 
     public Station? Remove(Point3 point) {
         if (!m_cells.Remove(point, out Station? removed)) return null;
+        if (removed.Kind == Part.Outlet) world.SetOutlet(removed, false);
         m_dirty = true;
         return removed;
     }
 
     public void Rotate(Station station, int face) {
+        if (station.Kind == Part.Outlet) world.SetOutlet(station, false);
         station.Turn(face);
+        if (station.Kind == Part.Outlet) world.SetOutlet(station, true);
         m_dirty = true;
     }
 
@@ -54,7 +58,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
     // A keyed port must mate at BOTH ends. A deck can also transfer motion along its material path.
     bool Coupled(Station a, Station b, int port) {
         if (!a.Accepts(port) || !b.Accepts(Layout.Opposite(port))) return false;
-        if (a.Kind is Part.Shaft or Part.Drive || b.Kind is Part.Shaft or Part.Drive) return true;
+        if (a.Kind.IsRotor() || b.Kind.IsRotor()) return true;
         if (a.Kind == Part.Belt && b.Kind == Part.Belt)
             return a.Face == b.Face && (a.Forward == b.Position || b.Forward == a.Position);
         return Faces(a, b) || Faces(b, a);

@@ -7,14 +7,17 @@ source=root/'bin'/'Preview'
 fonts=Path(os.environ['WINDIR'])/'Fonts'
 def font(px,bold=False): return ImageFont.truetype(str(fonts/('msyhbd.ttc' if bold else 'msyh.ttc')),px)
 bg=(31,35,39); card=(42,47,51); white=(235,237,234); muted=(188,198,201); accent=(125,195,164)
-out=Image.new('RGB',(1176,1140),bg)
+out=Image.new('RGB',(1176,1461),bg)
 d=ImageDraw.Draw(out)
 d.text((37,25),'工业时代  /  反黑盒',font=font(26,True),fill=accent)
-d.text((37,66),'九种部件，三种冲头用法',font=font(40,True),fill=white)
+d.text((37,66),'十二种部件，一条传动线',font=font(40,True),fill=white)
 d.text((1135,102),'工位搭建手册    01',font=font(20),fill=muted,anchor='rs')
 data=[
     (20,'手摇驱动座','点击蓄力，潜行换挡'),
-    (21,'万向联轴座','点顶面转向，点侧面离合'),
+    (29,'冷拉钢传动杆','沿轴线接长，可竖向传动'),
+    (21,'万向联轴座','潜行换挡，六向箱可分动'),
+    (30,'铸钢飞轮座','储存转动能量，缓冲冲压'),
+    (31,'机械输出法兰','引擎动力送回工业时代 2'),
     (23,'偏心冲头','顶盖箭头对准相邻台面'),
     (24,'不锈钢平砧','配冲头，两次压成板'),
     (25,'合金齿砧','配冲头，三次碎成矿粉'),
@@ -31,3 +34,26 @@ for j,(idx,name,description) in enumerate(data):
     d.text((x+179,y+211),name,font=font(26,True),fill=white,anchor='mt')
     d.text((x+179,y+257),description,font=font(20),fill=muted,anchor='mt')
 out.save(root/'Art'/'Parts.png',optimize=True)
+
+# Same cameras and host lighting on both modes. Keep the underside visible.
+fixture=source/'Transmission'
+if (fixture/'all-ports.png').exists():
+    board=Image.new('RGB',(1084,1058),bg)
+    d=ImageDraw.Draw(board)
+    d.text((29,19),'工业时代  /  反黑盒',font=font(23,True),fill=accent)
+    d.text((28,53),'万向联轴座的两种接法',font=font(38,True),fill=white)
+    d.text((1053,90),'潜行空手点击换挡',font=font(21),fill=muted,anchor='rs')
+    views=[('direct','直通','双轴承沿轴线传动'),
+           ('six','六向分动','蓝色端盖标出空接口'),
+           ('under','从底面看','两条底脚之间也能接杆'),
+           ('all-ports','六面接满','接入后露出可转动的轴头')]
+    for i,(name,title,caption) in enumerate(views):
+        x,y=24+i%2*524,122+i//2*462
+        d.rectangle((x,y,x+511,y+448),fill=card)
+        image=Image.open(fixture/(name+'.png')).convert('RGB')
+        board.paste(image.resize((444,361),Image.Resampling.LANCZOS),(x+34,y+1))
+        d.text((x+16,y+12),str(i+1).zfill(2),font=font(19,True),fill=accent)
+        d.text((x+256,y+358),title,font=font(26,True),fill=white,anchor='mt')
+        d.text((x+256,y+400),caption,font=font(20),fill=muted,anchor='mt')
+    board.save(root/'Art'/'Coupling.png',optimize=True)
+    Image.open(fixture/'frame-145.png').save(root/'Art'/'Transmission.png',optimize=True)

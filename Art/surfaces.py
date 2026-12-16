@@ -87,7 +87,7 @@ base={'iron':67,'frame':94,'steel':161,'machined':206,'zinc':188,'rubber':28,'da
       'knurl':36,'panel':51,'ground':185,'fan':111,'dial':161,'roller':191,
       'pan':87,'arrow':206,'turntable':88,'press':148,'lamp':255,
       'flatmark':68,'toothmark':68,'branch':53,'headmark':197}
-base.update(roller=148,ground=92,knurl=28,rim=56,key=106,witness=84,rail=57,direction=62,pvc=83,mat=45)
+base.update(shaftsteel=174,inertia=64,cap=95,flange=178,roller=148,ground=92,knurl=28,rim=56,key=106,witness=84,rail=57,direction=62,pvc=83,mat=45)
 atlas=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
 guide=np.full_like(atlas,[27,31,34])
 used=np.zeros((SIZE,SIZE),dtype=np.uint8)
@@ -163,6 +163,22 @@ def paint(ch):
     if k in ('rail','direction'):
         rgb[:,:,0]-=5
         rgb[:,:,2]+=4
+    if k=='shaftsteel':
+        # Cold drawn steel, unpainted. Slight longitudinal grain moves with the facets.
+        grain=3*np.cos(2*pi*x/w)+1.5*np.sin(18*pi*x/w)
+        rgb+=grain[:,:,None]+np.array([-3,0,3])
+    if k=='inertia':
+        rgb+=np.array([-12,-3,5])
+        rgb[(abs(X)<3)|(abs(X-7)<1)]=[220,187,76]
+        rgb[(y<1.4)|(y>h-1.4)]=[105,115,121]
+    if k=='cap':
+        rgb[:]=[57,83,102]
+        rgb[(abs(X)<1.1)&(abs(Y)<2.3)]=[182,199,204]
+        rgb[(abs(X)<2.3)&(abs(Y)<1.1)]=[182,199,204]
+    if k=='flange':
+        for angle in np.linspace(0,2*pi,8,endpoint=False):
+            hole=(X-11.4*math.cos(angle))**2+(Y-11.4*math.sin(angle))**2
+            rgb[hole<2.5]=[62,68,73]
     if k=='witness':
         # One broad enamel witness line, set back from each turned shoulder.
         rgb[(x>w*.22)&(x<w*.34)]=[226,186,68]

@@ -94,7 +94,7 @@ def stroke(a): return (5-math.cos(a)-math.sqrt(15+math.cos(a)**2))/2
 for x,z,r in ((-2,-1,1),(2,-2,1),(4,-2,1)):
     base=pose(x,0,z,r*pi/2)
     fit('Drive',base)
-    fit('Wheel',lambda a:base@pose(0,.49,.302)@rz(a))
+    fit('Wheel',lambda a:base@pose(0,AXIS,.302)@rz(a))
     fit('Signal',base@pose(0,.82,.048))
 for x,z,r,tool in ((-1,0,1,'Press'),(2,-1,0,'Press'),(4,-1,0,'Shuttle')):
     base=pose(x,0,z,r*pi/2)
@@ -131,12 +131,38 @@ for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt'
         fit('Branch',base@pose(0,.467,0,-pi/2))
 for x,z,r,mode in [(-2,0,0,'Manifold'),(1,3,pi/2,'Planetary'),(2,3,pi/2,'Spider')]:
     fit('Shaft',pose(x,0,z,r))
-    base=pose(x,.345,z,r)
+    base=pose(x,AXIS,z,r)
+    if mode=='Manifold':
+        fit(mode,base)
+        for i in range(6):
+            socket=base@(pose(0,0,0,i*pi/2) if i<4 else rx(-pi/2 if i==4 else pi/2))
+            fit('Socket',socket)
+            if i in (0,3): fit('Blank',socket)
+            else: fit('Axle',
+                      lambda a:socket@rz(a if i in (2,3,5) else -a))
+        continue
+    fit('BearingPair',pose(x,0,z,r))
     fit('Jaw',lambda a:base@rz(-a))
     fit('Jaw',lambda a:base@rz(-a*(.5 if mode=='Planetary' else 1))@pose(0,0,0,pi))
     fit(mode,(lambda a:base@rz(-a)) if mode=='Spider' else base)
     fit('Axle',lambda a:base@pose(0,0,0,pi)@rz(a))
-    fit('Axle',lambda a:base@pose(0,0,0,pi/2 if mode=='Manifold' else 0)@rz(-a))
+    fit('Axle',lambda a:base@rz(-a))
+for x in (3,4):
+    fit('Rod',pose(x,0,3,pi/2))
+    fit('RodBar',lambda a:pose(x,AXIS,3,pi/2)@rz(-a))
+fit('Ferrule',lambda a:pose(3.5,AXIS,3,pi/2)@rz(-a))
+for y in (-.5,1.5):
+    fit('Rod',pose(-2,y,0)@rx(-pi/2)@pose(0,-AXIS))
+    fit('RodBar',lambda a:pose(-2,y,0)@rx(-pi/2)@rz(-a))
+for x,name,rotor in [(5,'Flywheel','Rotor'),(6,'Outlet','OutputKey')]:
+    fit(name,pose(x,0,3,pi/2))
+    fit(rotor,lambda a:pose(x,AXIS,3,pi/2)@rz(-a))
+    fit('Axle',lambda a:pose(x,AXIS,3,-pi/2)@rz(a))
+    if name=='Flywheel': fit('Axle',lambda a:pose(x,AXIS,3,pi/2)@rz(-a))
+# Side take-off on the outward rail of the last conveyor.
+seat=pose(0,AXIS,4,pi/2)
+fit('TableBearing',seat)
+fit('TableStub',lambda a:seat@rz(-a))
 assert placed==set(groups)
 scene.frame_set(9)
 for area in bpy.context.screen.areas:

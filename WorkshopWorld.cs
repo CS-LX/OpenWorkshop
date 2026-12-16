@@ -12,13 +12,14 @@ namespace OpenWorkshop;
 
 /// <summary>Bridge between the fixed step line and IE2. Never extract machine upgrades or fuel.</summary>
 internal sealed class WorkshopWorld(Project project) : ILineWorld {
-    readonly SubsystemEnginePower m_engines = project.FindSubsystem<SubsystemEnginePower>(true);
+    readonly EnginePorts m_ports = new(project.FindSubsystem<SubsystemEnginePower>(true));
     readonly SubsystemBlockEntities m_blocks = project.FindSubsystem<SubsystemBlockEntities>(true);
     readonly SubsystemSoundMaterials m_sounds = project.FindSubsystem<SubsystemSoundMaterials>(true);
     readonly SubsystemTerrain m_terrain = project.FindSubsystem<SubsystemTerrain>(true);
     readonly SubsystemParticles m_particles = project.FindSubsystem<SubsystemParticles>(true);
 
-    public bool HasMechanicalPower(Point3 position) => m_engines.IsPowered(position, out _);
+    public bool HasMechanicalPower(Point3 position, int port) => m_ports.Input(position, port);
+    public void SetOutlet(Station s, bool connected) => m_ports.SetOutlet(s, connected);
 
     public FormingJob? Match(Part die, int value) => Lookup(die, value);
 
@@ -74,5 +75,29 @@ internal sealed class WorkshopWorld(Project project) : ILineWorld {
             var fragments = material.CreateDebrisParticleSystem(m_terrain, bed.WorkPosition, bed.Value, .18f);
             if (fragments != null) m_particles.AddParticleSystem(fragments);
         }
+    }
+}
+
+/// <summary>The host models drive as a directional on/off signal. A relay is never an input
+/// to another shaft, even when a neighboring drive has multiple powered faces.</summary>
+internal sealed class EnginePorts(SubsystemEnginePower engines) {
+    sealed class Relay(Station outlet) : IEngineComponent {
+        public Station Station { get; } = outlet;
+        public bool IsPowering() => Station.Delivering;
+    }
+
+    static CellFace Port(Point3 p, int face) => new(p.X, p.Y, p.Z, face);
+
+    public bool Input(Point3 p, int face) =>
+        engines.IsPowered(Port(p, face), out var engine) && engine is not Relay;
+
+    public void SetOutlet(Station s, bool connected) {
+        var port = Port(s.Position, s.Face);
+        s.EngineDriven = false;
+        if (connected) {
+            if (!engines.m_engines.ContainsKey(port)) engines.Add(port, new Relay(s));
+        }
+        else if (engines.m_engines.TryGetValue(port, out var engine) &&
+                 engine is Relay relay && relay.Station == s) engines.Remove(port);
     }
 }

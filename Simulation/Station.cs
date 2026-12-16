@@ -3,15 +3,16 @@ using Engine;
 namespace OpenWorkshop;
 
 // These numeric values are saved in block data. Append future parts at the end.
-internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt }
-internal enum Condition { Idle, Coasting, Running, Stalled, NoRam, Conflict, Waiting, Working, Blocked, NoRecipe, GearConflict }
+internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet }
+internal enum Condition { Idle, Coasting, Running, Stalled, NoRam, Conflict, Waiting, Working, Blocked, NoRecipe, GearConflict, NeedEngine, UnderSpeed }
 internal enum Ratio { Direct, Low, High }
 // Stored by number. The front of a geared coupling is identified by the arrow on its bearing.
 internal enum Coupling { Straight, Reduce, Multiply, Distributor, Neutral }
 internal readonly record struct FormingJob(int Product, int Count, int Hits);
 
 internal interface ILineWorld {
-    bool HasMechanicalPower(Point3 position);
+    bool HasMechanicalPower(Point3 position, int port);
+    void SetOutlet(Station station, bool connected);
     FormingJob? Match(Part die, int value);
     int TakeOne(Point3 inventory);
     bool PutOne(Point3 inventory, int value);
@@ -21,9 +22,15 @@ internal interface ILineWorld {
 internal static class Layout {
     // Clockwise from +Z in the horizontal XZ plane.
     public static readonly Point3[] Steps = [Point3.UnitZ, Point3.UnitX, -Point3.UnitZ, -Point3.UnitX, Point3.UnitY, -Point3.UnitY];
+    // Common centre of every mechanical port, including the host engine's face.
+    public const float AxisHeight = .5f;
     public const float BeltLength = 2f;
     public const float FeederLength = 136f / 64;
     public static int Opposite(int port) => port < 4 ? port ^ 2 : port ^ 1;
+    public static int RodAxis(int face) => face is 4 or 5 ? 4 : face & 1;
+    public static int Orientation(this Part part, int face) => part == Part.Rod ? RodAxis(face) : face & 3;
+    public static bool IsRotor(this Part kind) =>
+        kind is Part.Drive or Part.Shaft or Part.Rod or Part.Flywheel or Part.Outlet;
     public static bool IsTable(this Part kind) => kind is Part.Roller or Part.Platen or Part.Breaker or Part.Junction or Part.Feeder or Part.Belt;
     public static float Pitch(this Part kind) => kind switch {
         Part.Belt => BeltLength, Part.Feeder => FeederLength, _ => 1.25f
@@ -39,13 +46,18 @@ internal static class Layout {
 internal sealed class Station(Point3 position, Part kind, int face) {
     public readonly Point3 Position = position;
     public readonly Part Kind = kind;
-    public int Face = face & 3;
+    public int Face = kind.Orientation(face);
     public Point3 Forward => Position + Layout.Steps[Face];
     public float Turns;
     public float Speed;
     public Coupling Coupling;
     public Coupling ResumeCoupling;
     public int Ports;
+    public int MotorPorts;
+    public float LoadFraction;
+    public bool EngineDriven;
+    public const float DeliverySpeed = .5f; // IE2 accepts a binary drive signal above 30 rpm.
+    public bool Delivering => Kind == Part.Outlet && EngineDriven && Speed >= DeliverySpeed && State == Condition.Running;
     public int GearExponent;
     public float Gain;
     public bool JoinedRear;
@@ -61,8 +73,12 @@ internal sealed class Station(Point3 position, Part kind, int face) {
     public float OutputSpeed => Coupling == Coupling.Neutral ? FreeSpeed : Speed * OutputFactor;
     public float OutputPhase => Coupling == Coupling.Neutral ? FreePhase : Turns * OutputFactor % 1f;
     public bool HasPort(int port) => (Ports & (1 << port)) != 0;
-    public bool Accepts(int port) => Kind != Part.Shaft || Coupling == Coupling.Distributor ||
-        port == (Face ^ 2) || port == Face && Coupling != Coupling.Neutral;
+    public bool Accepts(int port) => Kind switch {
+        Part.Shaft => Coupling == Coupling.Distributor || port == (Face ^ 2) || port == Face && Coupling != Coupling.Neutral,
+        Part.Rod or Part.Flywheel => port == Face || port == Layout.Opposite(Face),
+        Part.Outlet => port == Layout.Opposite(Face),
+        _ => true
+    };
     public float Winding;
     public bool Disengaged;
     public Ratio Ratio;
@@ -113,7 +129,7 @@ internal sealed class Station(Point3 position, Part kind, int face) {
     }
 
     public void Turn(int face) {
-        Face = face & 3;
+        Face = Kind.Orientation(face);
         if (Released) {
             Exit = Face;
             Travel = 0;

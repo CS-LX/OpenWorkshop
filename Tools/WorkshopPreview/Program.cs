@@ -79,12 +79,12 @@ void Verify() {
     Register(block, WorkshopBlock.Index);
     Read("OpenWorkshop.csv", stream => BlocksManager.LoadBlocksData(new StreamReader(stream).ReadToEnd()));
     block.Initialize();
-    if (block.Behaviors != "WorkshopBlockBehavior" || block.GetCreativeValues().Count() != 9)
+    if (block.Behaviors != "WorkshopBlockBehavior" || block.GetCreativeValues().Count() != 12)
         throw new Exception("Missing block registrations");
     XElement database = new(ContentManager.Get<XElement>("Database"));
     Read("OpenWorkshop.xdb", stream => ModsManager.CombineDataBase(database, stream, "OpenWorkshop"));
     DatabaseManager.LoadDataBaseFromXml(database);
-    Console.WriteLine("PASS packaged model, textures, CSV, database and nine block variants");
+    Console.WriteLine("PASS packaged model, textures, CSV, database and 12 block variants");
     SolarPanelTextureManager.Init(); LEDScreenTextureManager.Init(); WireDrawingManager.Init();
     ItemsBlockManager.Init(); NormalBlockManager.Init(); DevicesBlockManager.Init(); DamageableItemManager.Init();
     typeof(IndustrialModLoader).GetMethod("InitializeBlockTextures", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
@@ -105,8 +105,9 @@ void Verify() {
     if (WorkshopWorld.Lookup(Part.Platen, steel) != new FormingJob(ItemsBlockManager.GetItemID(plate), 1, 2) ||
         WorkshopWorld.Lookup(Part.Breaker, ore) != new FormingJob(ItemsBlockManager.GetItemID(powder), 2, 3))
         throw new Exception("IE2 production match failed.");
-    Console.WriteLine("PASS 9 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
-    Render(block, steel);
+    Console.WriteLine("PASS 12 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
+    if (args.Length > 3 && args[3] == "transmission") TransmissionPreview.Run(output,steel);
+    else Render(block, steel);
 }
 
 void References() {
@@ -138,7 +139,7 @@ void References() {
         RenderTarget2D.Save(target, Path.Combine(output,$"ref-{i:00}.png"), ImageFileFormat.Png, true);
     }
     Display.RenderTarget = null;
-    Console.WriteLine("PASS rendered 8 Survivalcraft, 12 IE2 and 9 workshop references");
+    Console.WriteLine("PASS rendered 8 Survivalcraft, 12 IE2 and 12 workshop references");
 }
 
 // Inspect the packaged vertices after the same pose and UV operations used by the game.
@@ -209,13 +210,18 @@ void Render(WorkshopBlock block, int stock) {
     foreach (var s in line.Stations)
         terrain.SetCellValueFast(s.Position.X,8,s.Position.Z,Terrain.ReplaceLight(WorkshopBlock.Make(s.Kind,s.Face),15));
     foreach (int value in block.GetCreativeValues()) {
-        for (int face = 0; face < 4; face++) {
+        Part kind = WorkshopBlock.Kind(value);
+        int[] faces = kind == Part.Rod ? [0,1,4] : [0,1,2,3];
+        foreach (int face in faces) {
+            int oriented = WorkshopBlock.Make(kind,face);
+            if (WorkshopBlock.Kind(oriented) != kind || WorkshopBlock.Face(oriented) != face)
+                throw new Exception("Lost block orientation");
             using var geometry = new TerrainGeometry(WorkshopMeshes.Skin);
             block.GenerateTerrainVertices(generator, geometry, WorkshopBlock.Make(WorkshopBlock.Kind(value),face), 8, 8, 8);
             if (geometry.Subsets.Sum(s => s.Vertices.Count) < 100) throw new Exception("Empty terrain body");
         }
     }
-    Console.WriteLine("PASS terrain meshing at all 36 orientations");
+    Console.WriteLine("PASS terrain meshing at all 47 orientations");
     const int w = 960, h = 640;
     using var target = new RenderTarget2D(w, h, 1, ColorFormat.Rgba8888, DepthFormat.Depth24Stencil8);
     Display.RenderTarget = target;
@@ -338,6 +344,7 @@ sealed class Demo : ILineWorld {
     public int Remaining => input.m_slots.Sum(s => s.Count);
     readonly Point3 m_end;
     public Demo(int stock, bool linked) {
+        Ports = new EnginePorts(power);
         m_end = new Point3(8,8,linked ? 14 : 11);
         power.Add(linked ? new Point3(3,8,8) : new Point3(6,8,6),new ComponentCreativeEngine());
         straight.m_slots.Add(new());
@@ -348,7 +355,9 @@ sealed class Demo : ILineWorld {
             input.m_slots.Add(new() { Value = copper ? CopperIngotBlock.Index : stock, Count = 1 });
         }
     }
-    public bool HasMechanicalPower(Point3 p) => power.IsPowered(p,out _);
+    public bool HasMechanicalPower(Point3 p, int port) => Ports.Input(p,port);
+    public void SetOutlet(Station s, bool connected) => Ports.SetOutlet(s,connected);
+    public EnginePorts Ports { get; }
     public FormingJob? Match(Part kind,int value) => WorkshopWorld.Lookup(kind,value);
     public int TakeOne(Point3 p) => p == new Point3(8,8,6) ? WorkshopWorld.Extract(input) : 0;
     public bool PutOne(Point3 p,int value) {

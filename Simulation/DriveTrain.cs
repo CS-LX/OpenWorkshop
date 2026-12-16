@@ -1,3 +1,5 @@
+using Engine;
+
 namespace OpenWorkshop;
 
 /// <summary>A rigid line shaft. Angular momentum and every load are reflected to the input.</summary>
@@ -5,6 +7,8 @@ internal sealed class DriveTrain {
     public const float MaxSpeed = 6;
     public readonly List<Station> Members = [];
     public bool Conflicting;
+    // A motor with multiple exposed faces contributes its rated torque only once per train.
+    readonly HashSet<Point3> m_sources = [];
     float m_speed;
     float m_limit;
     float m_inertia;
@@ -26,15 +30,19 @@ internal sealed class DriveTrain {
             m_limit = Math.Min(m_limit, MaxSpeed / (s.Gain * Math.Max(1, s.OutputFactor)));
             float inertia = s.Kind switch {
                 Part.Drive => .42f,
+                Part.Rod => .012f,
+                Part.Flywheel => .88f,
+                Part.Outlet => .05f,
                 Part.Ram => .095f,
                 Part.Shaft => .026f + .012f * s.OutputFactor * s.OutputFactor,
                 _ => .035f
             };
             momentum += inertia * s.Gain * s.Speed;
             m_inertia += inertia * s.Gain * s.Gain;
-            if (s.Kind is Part.Drive or Part.Shaft && Math.Min(output, s.GearExponent) < low) {
+            int slowestPort = Math.Min(output, s.GearExponent);
+            if (s.Kind.IsRotor() && (slow == null || slowestPort < low || slowestPort == low && s.Speed > slow.Speed)) {
                 slow = s;
-                low = Math.Min(output, s.GearExponent);
+                low = slowestPort;
             }
         }
         m_speed = Conflicting ? 0 : Math.Clamp(momentum / m_inertia, 0, m_limit);
@@ -47,28 +55,57 @@ internal sealed class DriveTrain {
     }
 
     public void Advance(ILineWorld world, WorkshopLine line, float dt) {
-        float torque = 0, drag = .08f;
-        bool powered = false;
+        float torque = 0, drag = .08f, capacity = 0, damping = .22f;
+        m_sources.Clear();
         foreach (Station part in Members) {
             part.ContactThisStep = false;
+            part.MotorPorts = 0;
             if (Conflicting) {
                 part.Speed = 0;
-                part.Supplied = false;
+                part.Supplied = part.EngineDriven = false;
+                part.LoadFraction = 0;
                 part.State = Condition.GearConflict;
                 continue;
             }
             // At twice input speed a given resisting moment costs twice the input torque.
             float gain = part.Gain;
             switch (part.Kind) {
+                case Part.Rod:
                 case Part.Drive:
+                    bool rod = part.Kind == Part.Rod;
+                    if (rod) drag += .008f * gain;
                     if (part.Disengaged) break;
-                    bool motor = world.HasMechanicalPower(part.Position);
-                    if (!motor && part.Winding <= 0) break;
-                    if (!motor) part.Winding = Math.Max(0, part.Winding - dt);
+                    int inputs = 0;
+                    // A plain shaft can pick up power only at its two free ends. The hand
+                    // drive retains its original multi-face engine mount and selectable gear.
+                    for (int i = 0; i < (rod ? 2 : 6); i++) {
+                        int port = rod ? i == 0 ? part.Face : Layout.Opposite(part.Face) : i;
+                        if (part.HasPort(port) || !world.HasMechanicalPower(part.Position, port)) continue;
+                        part.MotorPorts |= 1 << port;
+                        if (m_sources.Add(part.Position + Layout.Steps[port])) inputs++;
+                        if (!rod) break;
+                    }
+                    bool motor = inputs > 0;
+                    if (!motor) {
+                        if (rod || part.MotorPorts != 0 || part.Winding <= 0) break;
+                        part.Winding = Math.Max(0, part.Winding - dt);
+                    }
                     float ratio = part.Ratio switch { Ratio.Low => .55f, Ratio.High => 1.65f, _ => 1f };
                     float limit = (motor ? 1.7f : 1.15f) * ratio;
-                    torque += (motor ? 3.4f : 1.9f) / ratio * gain * Math.Max(0, 1 - m_speed * gain / limit);
-                    powered = true;
+                    float stall = (motor ? inputs * 3.4f : 1.9f) / ratio * gain;
+                    capacity += stall;
+                    if (m_speed * gain < limit) {
+                        torque += stall * (1 - m_speed * gain / limit);
+                        damping += stall * gain / limit;
+                    }
+                    break;
+                case Part.Flywheel:
+                    drag += .022f * gain;
+                    break;
+                case Part.Outlet:
+                    // IE2 has no per-consumer torque query. Reserve a fixed mechanical
+                    // load for each installed output instead of offering free branches.
+                    drag += .32f * gain;
                     break;
                 case Part.Ram:
                     float stroke = part.Extension;
@@ -91,7 +128,12 @@ internal sealed class DriveTrain {
             }
         }
         if (Conflicting) return;
-        m_speed = Math.Clamp(m_speed + (torque - drag - .22f * m_speed) * dt / m_inertia, 0, m_limit);
+        bool powered = capacity > 0;
+        float demand = drag + .22f * m_speed;
+        float load = powered ? demand / capacity : 0;
+        // Implicit damping keeps a light bare rod below its motor's free-running speed
+        // even when a gearbox or second motor reflects a steep torque curve.
+        m_speed = Math.Clamp(m_speed + (torque - demand) * dt / (m_inertia + damping * dt), 0, m_limit);
         if (m_speed < .00001f) m_speed = 0;
         // One double-precision angle drives all keyed hubs. Independently integrating
         // the fast and slow halves produces visible drift after a long production run.
@@ -101,12 +143,18 @@ internal sealed class DriveTrain {
             float delta = part.Speed * dt;
             part.ContactThisStep = part.Kind == Part.Ram && part.Phase < .5f && part.Phase + delta >= .5f;
             // A reduction takes TWO input revolutions to bring its output key back to zero.
-            part.Turns = part.Kind is Part.Shaft or Part.Drive
+            part.Turns = part.Kind.IsRotor()
                 ? (float)(m_clock * (part.Gain / m_clockGain) % (part.Coupling == Coupling.Reduce ? 2 : 1))
                 : (part.Turns + delta) % 1;
             part.Supplied = powered;
+            part.EngineDriven = m_sources.Count != 0;
+            part.LoadFraction = load;
             part.State = m_speed > 0 ? powered ? Condition.Running : Condition.Coasting :
                 powered ? Condition.Stalled : Condition.Idle;
+            if (part.Kind == Part.Outlet && part.State == Condition.Running) {
+                if (!part.EngineDriven) part.State = Condition.NeedEngine;
+                else if (part.Speed < Station.DeliverySpeed) part.State = Condition.UnderSpeed;
+            }
         }
     }
 }

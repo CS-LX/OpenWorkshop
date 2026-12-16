@@ -3,7 +3,7 @@
     "Drive": "Crank drive",
     "DriveGuide": "Tap to wind for 6 s, up to 18 s. Connect an IE2 engine output for continuous drive. Crouch and tap for low, high, neutral and direct. Low gear gives more torque.",
     "Shaft": "Shaft coupling",
-    "ShaftGuide": "Tap the top to rotate or a side to operate the clutch. Crouch and tap empty-handed for reduction, overdrive, six-way take-off and direct. The arrow marks the geared end. Tap with stock to check both speeds.",
+    "ShaftGuide": "Tap the top to turn or a side to toggle the clutch. Crouch and tap for reduction, overdrive, six-way and direct. In six-way mode blue caps indicate unused ports. A connected port shows a rotating shaft.",
     "Roller": "Roller deck",
     "RollerGuide": "Follows the arrow. Tap with stock to load, or with an empty hand to collect. Tap an empty deck to turn it. Aim a ram across the deck to push sideways.",
     "Ram": "Cam ram",
@@ -44,7 +44,19 @@
     "Multiply": "Overdrive 1:2, arrow end faster",
     "Distributor": "Six-way take-off, including vertical",
     "Neutral": "Neutral, arrow end released",
-    "GearConflict": "Gear ratios conflict. Open the bypass or adjust gearing."
+    "GearConflict": "Gear ratios conflict. Open the bypass or adjust gearing.",
+    "Rod": "Steel line shaft",
+    "Flywheel": "Flywheel stand",
+    "Outlet": "Power take-off",
+    "RodGuide": "Extend from a shaft end or mount directly on an engine output. Only the ends transmit power. Tap to cycle X, Y and Z. Crouch and tap to inspect RPM and line load.",
+    "FlywheelGuide": "Fit in a horizontal shaft. The heavy rim smooths press strokes, starts more slowly and coasts longer. Tap to rotate.",
+    "OutletGuide": "Connect the shaft at the rear and point the arrow at an IE2 machine. Requires a running engine and at least 30 rpm. Hand and coasting power stay in the workshop.",
+    "NeedEngine": "Engine power required",
+    "UnderSpeed": "Below 30 rpm take-off speed",
+    "Load": "Line load",
+    "Vertical": "Vertical axis",
+    "EastWest": "East-west axis",
+    "NorthSouth": "North-south axis"
   },
   "IECraftingRecipes": {
     "Descriptions": {
@@ -56,7 +68,10 @@
       "WorkshopBreaker": "Toothed die",
       "WorkshopJunction": "Diverter",
       "WorkshopFeeder": "Pinch feeder",
-      "WorkshopBelt": "Continuous belt"
+      "WorkshopBelt": "Continuous belt",
+      "WorkshopRod": "Steel line shaft",
+      "WorkshopFlywheel": "Flywheel stand",
+      "WorkshopOutlet": "Power take-off"
     }
   }
 }

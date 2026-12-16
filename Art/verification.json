@@ -1,8 +1,8 @@
 {
   "density": 64,
   "atlas": 1024,
-  "charts": 1375,
-  "closed_parts": 132,
+  "charts": 1808,
+  "closed_parts": 159,
   "groups": {
     "Drive": {
       "objects": 4,
@@ -13,8 +13,12 @@
       "faces": 340
     },
     "Shaft": {
+      "objects": 2,
+      "faces": 72
+    },
+    "BearingPair": {
       "objects": 6,
-      "faces": 240
+      "faces": 232
     },
     "Jaw": {
       "objects": 1,
@@ -29,12 +33,56 @@
       "faces": 108
     },
     "Manifold": {
+      "objects": 5,
+      "faces": 160
+    },
+    "Socket": {
       "objects": 1,
-      "faces": 36
+      "faces": 120
+    },
+    "Blank": {
+      "objects": 1,
+      "faces": 92
     },
     "Axle": {
       "objects": 1,
-      "faces": 66
+      "faces": 80
+    },
+    "TableBearing": {
+      "objects": 1,
+      "faces": 14
+    },
+    "TableStub": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Rod": {
+      "objects": 1,
+      "faces": 56
+    },
+    "RodBar": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Ferrule": {
+      "objects": 1,
+      "faces": 120
+    },
+    "Flywheel": {
+      "objects": 6,
+      "faces": 236
+    },
+    "Rotor": {
+      "objects": 3,
+      "faces": 311
+    },
+    "Outlet": {
+      "objects": 4,
+      "faces": 256
+    },
+    "OutputKey": {
+      "objects": 1,
+      "faces": 104
     },
     "Roller": {
       "objects": 15,
@@ -121,8 +169,8 @@
       "faces": 36
     }
   },
-  "polygons": 3118,
-  "max_relative_uv_error": 6.9e-05,
+  "polygons": 4371,
+  "max_relative_uv_error": 7.71e-05,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0
 }

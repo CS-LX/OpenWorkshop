@@ -94,6 +94,18 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         void Hint(string message) => player.ComponentGui.DisplaySmallMessage(message, Color.White, false, false);
         string Status() => $"{Label(s.State.ToString())}  ·  {s.Speed * 60:0} rpm";
         string Name(int value) => BlocksManager.Blocks[Terrain.ExtractContents(value)].GetDisplayName(SubsystemTerrain, value);
+        if (s.Kind.IsRotor() && s.Kind != Part.Drive && (crouch || held != 0) && s.Kind != Part.Shaft) {
+            string load = s.Supplied ? $"  ·  {Label("Load")} {s.LoadFraction * 100:0}%" : "";
+            Hint(Status() + load);
+            return true;
+        }
+        if (s.Kind == Part.Rod) {
+            int axis = s.Face switch { 0 => 1, 1 => 4, _ => 0 };
+            Point3 pos = s.Position;
+            SubsystemTerrain.ChangeCell(pos.X, pos.Y, pos.Z, Make(Part.Rod, axis));
+            Hint(Label(axis == 4 ? "Vertical" : axis == 1 ? "EastWest" : "NorthSouth"));
+            return true;
+        }
         if (s.Kind == Part.Drive) {
             if (!crouch) {
                 s.Wind();

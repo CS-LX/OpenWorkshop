@@ -8,7 +8,7 @@ namespace OpenWorkshop;
 internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
     readonly PrimitivesRenderer3D m_batch = new();
     readonly DrawBlockEnvironmentData m_env = new() { SubsystemTerrain = terrain };
-    readonly List<Pose> m_poses = new(12);
+    readonly List<Pose> m_poses = new(16);
     public void Draw(Camera camera, WorkshopLine line) {
         float range = Math.Min(72, SettingsManager.VisibilityRange);
         m_env.BillboardDirection = camera.ViewDirection;
@@ -36,9 +36,11 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             Matrix matrix = part.Matrix * world;
             BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, part.SurfacePhase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);
         }
+        // A bare shaft has no housing to carry a lamp.
+        if (s.Kind == Part.Rod) return;
         Color light = s.State switch {
             Condition.NoRecipe or Condition.Stalled or Condition.Conflict or Condition.GearConflict => new Color(255, 67, 35),
-            Condition.Blocked or Condition.NoRam => new Color(255, 177, 26),
+            Condition.Blocked or Condition.NoRam or Condition.NeedEngine or Condition.UnderSpeed => new Color(255, 177, 26),
             _ when s.Kind == Part.Shaft && s.Coupling == Coupling.Neutral => new Color(255, 177, 26),
             Condition.Idle => new Color(49, 67, 71),
             _ => new Color(88, 178, 96)
@@ -46,7 +48,10 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         Vector3 spot = s.Kind switch {
             Part.Ram => new Vector3(.226f, .962f, -.19f),
             Part.Drive => new Vector3(0, .82f, .048f),
-            Part.Shaft => new Vector3(.05f, .511f, -.233f),
+            Part.Shaft when s.Coupling == Coupling.Distributor => new Vector3(.15f,Layout.AxisHeight+.218f,-.151f),
+            Part.Shaft => new Vector3(.05f, Layout.AxisHeight+.166f, -.233f),
+            Part.Flywheel => new Vector3(0,Layout.AxisHeight+.136f,-.262f),
+            Part.Outlet => new Vector3(.174f,Layout.AxisHeight+.253f,-.129f),
             Part.Feeder => new Vector3(.414f, .457f, .071f),
             _ => new Vector3(.414f, .457f, -.148f)
         };

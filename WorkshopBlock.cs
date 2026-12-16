@@ -19,13 +19,28 @@ public sealed class WorkshopBlock : Block {
     static readonly BoundingBox[] Table = [new(new(0, 0, 0), new(1, .47f, 1))];
     static readonly BoundingBox[] Drive = [new(new(.025f, 0, .025f), new(.975f, .86f, .975f))];
     static readonly BoundingBox[] Head = [new(new(.04f, 0, .04f), new(.96f, 1, .96f))];
-    static readonly BoundingBox[] Shaft = [new(new(0, .10f, 0), new(1, .59f, 1))];
+    static readonly BoundingBox[] Shaft = [
+        new(new(.08f, 0, .08f), new(.92f, .685f, .92f)),
+        new(new(.35f, .685f, .35f), new(.65f, .825f, .65f))
+    ];
+    static readonly BoundingBox[] RodZ = [new(new(.384f,.384f,0), new(.616f,.616f,1))];
+    static readonly BoundingBox[] RodX = [new(new(0,.384f,.384f), new(1,.616f,.616f))];
+    static readonly BoundingBox[] RodY = [new(new(.384f,0,.384f), new(.616f,1,.616f))];
+    static readonly BoundingBox[] Rotary = [new(new(.1f,0,.1f), new(.9f,.82f,.9f))];
     internal static Part Kind(int value) {
         int code = (Terrain.ExtractData(value) >> 2) & 15;
-        return code <= (int)Part.Belt ? (Part)code : Part.Roller;
+        return code <= (int)Part.Outlet ? (Part)code : Part.Roller;
     }
-    internal static int Face(int value) => Terrain.ExtractData(value) & 3;
-    internal static int Make(Part kind, int face = 0) => Terrain.MakeBlockValue(Index, 0, ((int)kind << 2) | (face & 3));
+    // An undirected rod needs three axes. Reuse its own two orientation bits, leaving
+    // the existing directional values and every legacy item id unchanged.
+    internal static int Face(int value) {
+        int code = Terrain.ExtractData(value) & 3;
+        return Kind(value) == Part.Rod ? code == 2 ? 4 : code & 1 : code;
+    }
+    internal static int Make(Part kind, int face = 0) {
+        int orientation = kind.Orientation(face);
+        return Terrain.MakeBlockValue(Index, 0, ((int)kind << 2) | (orientation == 4 ? 2 : orientation));
+    }
     internal static string Label(string key) => LanguageControl.Get("OpenWorkshop", key);
 
     public override void Initialize() {
@@ -49,7 +64,9 @@ public sealed class WorkshopBlock : Block {
         drops.Add(new BlockDropValue { Value = Make(Kind(oldValue)), Count = 1 });
     }
     public override BoundingBox[] GetCustomCollisionBoxes(SubsystemTerrain terrain, int value) => Kind(value) switch {
-        Part.Drive => Drive, Part.Shaft => Shaft, Part.Ram => Head, _ => Table
+        Part.Drive => Drive, Part.Shaft => Shaft, Part.Ram => Head,
+        Part.Rod => Face(value) switch { 1 => RodX, 4 => RodY, _ => RodZ },
+        Part.Flywheel or Part.Outlet => Rotary, _ => Table
     };
     public override BoundingBox[] GetCustomInteractionBoxes(SubsystemTerrain terrain, int value) =>
         GetCustomCollisionBoxes(terrain, value);
@@ -60,10 +77,15 @@ public sealed class WorkshopBlock : Block {
         int face = Math.Abs(view.X) > Math.Abs(view.Z) ? view.X > 0 ? 1 : 3 : view.Z > 0 ? 0 : 2;
         // A shaft placed against a machine points away from that mounting face, even
         // when the player is standing to the side. Floor placement follows the view.
-        if (Kind(value) == Part.Shaft && raycast.CellFace.Face < 4) {
+        Part kind = Kind(value);
+        int hit = raycast.CellFace.Face;
+        if (kind is Part.Rod or Part.Shaft or Part.Flywheel or Part.Outlet) {
             Point3 p = raycast.CellFace.Point;
-            int mount = terrain.Terrain.GetCellValue(p.X, p.Y, p.Z);
-            if (Terrain.ExtractContents(mount) == Index) face = raycast.CellFace.Face;
+            int mount = Terrain.ExtractContents(terrain.Terrain.GetCellValue(p.X, p.Y, p.Z));
+            if (kind == Part.Rod && (hit < 4 || mount == Index || mount == BaseDeviceBlock.Index))
+                face = hit;
+            else if (hit < 4 && mount == Index) face = hit;
+            else if (hit < 4 && kind == Part.Outlet && mount == BaseDeviceBlock.Index) face = Layout.Opposite(hit);
         }
         return new BlockPlacementData { Value = Make(Kind(value), face), CellFace = raycast.CellFace };
     }
