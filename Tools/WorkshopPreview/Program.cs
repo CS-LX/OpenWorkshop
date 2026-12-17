@@ -36,6 +36,12 @@ void Verify() {
         file.SetContentStream(new MemoryStream(File.ReadAllBytes(path)));
         ContentManager.Add(file);
     }
+    bool ponder = args.Length > 3 && args[3] == "ponder";
+#if WORKSHOP_PONDER
+    if (ponder) PonderPreview.LoadAssets(root);
+#else
+    if (ponder) throw new InvalidOperationException("Use run.ps1 -Ponder to enable the RealmEX preview.");
+#endif
     using var zip = Game.ZipArchive.Open(File.OpenRead(package));
     var mod = new ModEntity(zip);
     mod.CombineContent();
@@ -52,6 +58,7 @@ void Verify() {
     using (var lang = File.OpenRead(Path.Combine(industrial, "Lang/zh-CN.json"))) LanguageControl.loadJson(lang);
     Read("Assets/Lang/zh-CN.json", stream => LanguageControl.loadJson(stream));
     Read("Assets/Lang/en-US.json", stream => LanguageControl.LoadEnglishJson(stream));
+    if (ponder) FontManager.Initialize();
     LightingManager.Initialize();
     TextureAtlasManager.Initialize();
     BlocksTexturesManager.Initialize();
@@ -69,8 +76,13 @@ void Verify() {
             i >= 0 && i < BlocksManager.Blocks.Length) Register((Block)Activator.CreateInstance(type)!, i);
     }
     BlocksManager.LoadBlocksData(ContentManager.Get<string>("BlocksData"));
-    foreach (int i in new[] { AirBlock.Index, ShadowBlock.Index, GraniteBlock.Index, StoneBrickBlock.Index, BasaltBlock.Index, PlanksBlock.Index, ChestBlock.Index, CopperIngotBlock.Index, IronIngotBlock.Index })
+    foreach (int i in new[] { AirBlock.Index, ShadowBlock.Index, GraniteBlock.Index, StoneBrickBlock.Index, BasaltBlock.Index, PlanksBlock.Index, ChestBlock.Index, CopperIngotBlock.Index, IronIngotBlock.Index, IronOreChunkBlock.Index, BasaltSlabBlock.Index })
         BlocksManager.Blocks[i].Initialize();
+    if (ponder) {
+        // Built-in lessons in the shared RealmEX index also draw host item icons.
+        foreach (int i in new[] { AndGateBlock.Index, NotGateBlock.Index, SwitchBlock.Index, WireBlock.Index,
+            LedBlock.Index, PumpkinBlock.Index }) BlocksManager.Blocks[i].Initialize();
+    }
     Register(new BaseDeviceBlock(), BaseDeviceBlock.Index);
     Register(new BaseDamageableItemBlock(), BaseDamageableItemBlock.Index);
     Register(new BaseNormalBlock(), BaseNormalBlock.Index);
@@ -83,12 +95,16 @@ void Verify() {
         throw new Exception("Missing block registrations");
     XElement database = new(ContentManager.Get<XElement>("Database"));
     Read("OpenWorkshop.xdb", stream => ModsManager.CombineDataBase(database, stream, "OpenWorkshop"));
+    if (ponder) {
+        using var template = File.OpenRead(Path.Combine(root, "Dependencies/RealmEX/Assets/RealmEX/PonderSandboxProjectTemplate.xdb"));
+        ModsManager.CombineDataBase(database, template, "RealmEX");
+    }
     DatabaseManager.LoadDataBaseFromXml(database);
     Console.WriteLine("PASS packaged model, textures, CSV, database and 17 block variants");
     SolarPanelTextureManager.Init(); LEDScreenTextureManager.Init(); WireDrawingManager.Init();
     ItemsBlockManager.Init(); NormalBlockManager.Init(); DevicesBlockManager.Init(); DamageableItemManager.Init();
     typeof(IndustrialModLoader).GetMethod("InitializeBlockTextures", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
-    References();
+    if (!ponder) References();
     FluidsManager.Init();
     XElement xml = null!;
     Read("OpenWorkshop.ier", stream => xml = XElement.Load(stream));
@@ -106,6 +122,12 @@ void Verify() {
         WorkshopWorld.Lookup(Part.Breaker, ore) != new FormingJob(ItemsBlockManager.GetItemID(powder), 2, 3))
         throw new Exception("IE2 production match failed.");
     Console.WriteLine("PASS 17 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
+#if WORKSHOP_PONDER
+    if (ponder) {
+        PonderPreview.Run(mod, block, languages, industrial, output);
+        return;
+    }
+#endif
     if (args.Length > 3 && args[3] == "transmission") TransmissionPreview.Run(output,steel);
     else if (args.Length > 3 && args[3] == "factory") FactoryPreview.Run(output,steel,args.Contains("stills"));
     else if (args.Length > 3 && args[3] == "control") FactoryPreview.InterlockDemo(output,steel,args.Contains("stills"));

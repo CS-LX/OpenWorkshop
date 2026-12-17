@@ -5,7 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(WorkshopPonder)' == 'true'">
+    <DefineConstants>$(DefineConstants);WORKSHOP_PONDER</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="PonderPreview.cs" Condition="'$(WorkshopPonder)' != 'true'" />
+    <ProjectReference Include="../../../../Dependencies/RealmEX/RealmEX.csproj" Condition="'$(WorkshopPonder)' == 'true'" />
     <ProjectReference Include="../../OpenWorkshop.csproj" />
     <ProjectReference Include="../../../../SCIENEW/SCIENEW.csproj" />
     <ProjectReference Include="../../../../Dependencies/RecipaediaEX/RecipaediaEX.csproj" />

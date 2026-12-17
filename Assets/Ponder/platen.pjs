@@ -1,0 +1,20 @@
+bench("platen", 7, 7, 11, 9, 4, 23, [[7, 8, "driveZ"], [8, 8, "ramX"]]);
+cue("build", 9, 8, () => {
+    wait(16); seat(9, 8, "dieX"); arrow(8, 8, 9, 8, fit, 2.08);
+});
+cue("hit", 9, 8, () => {
+    scene.rotateCamera(-27, 40); stock("steel", 9, 8);
+    wait(26); spin(7, 8, 4, 5); collect(); stock("thin", 9, 8); wait(13); spin(7, 8, 4, 5);
+}, watch);
+cue("form", 9, 8, () => {
+    wait(14); spin(7, 8, 4, 5); collect(); stock("plate", 9, 8);
+    wait(12); spin(7, 8, 4, 5);
+    send(7, 8, .48, 0, 3); put(9, 8, "dieWaiting");
+}, clear);
+cue("output", 10, 8, () => {
+    wait(12); seat(10, 8, "rollerX"); put(9, 8, "dieX");
+    send(7, 8, .82, 0, 6); put(10, 8, "halted");
+    scene.rotateCamera(32, 42); wait(46);
+    seat(11, 8, "chest"); put(10, 8, "rollerX"); send(7, 8, .70, 0, 5); collect();
+}, clear, 156);
+done(11, 8);

@@ -1,0 +1,20 @@
+bench("ram", 6, 7, 10, 9, 4, 27, [[7, 8, "driveZ"], [8, 8, "ramZ"], [9, 8, "dieX"]]);
+cue("aim", 8, 8, () => {
+    wait(18); arrow(8, 8, 8, 8.85, watch, 2.08, 42); spin(7, 8);
+}, watch);
+cue("seat", 8, 8, () => {
+    wait(18); put(8, 8, "ramX");
+    arrow(8, 8, 9, 8, fit, 2.09); scene.rotateCamera(-35, 60);
+    wait(12); spin(7, 8, 8, 6);
+});
+cue("press", 9, 8, () => {
+    stock("steel", 9, 8); wait(20);
+    spin(7, 8, 4, 6); collect(); stock("thin", 9, 8); wait(10); spin(7, 8, 4, 6);
+    wait(20); collect();
+}, clear);
+cue("push", 9, 8, () => {
+    put(9, 8, 0); wait(8); seat(9, 8, "rollerZ"); seat(10, 8, "chest");
+    stock("steel", 9, 8); wait(12); spin(7, 8, 2);
+    travel(.42, 0, 8); spin(7, 8, 2); send(7, 8, .58, 0, 4); collect();
+}, clear);
+done(10, 8);

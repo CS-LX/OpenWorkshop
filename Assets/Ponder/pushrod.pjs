@@ -1,0 +1,19 @@
+branchBench("pushrod");
+for (let z = 6; z <= 8; z++) put(8, z, "wire");
+cue("leak", 8, 8, () => {
+    trip(); arrow(8, 8, 8, 6, watch);
+    tandem(6, 7, 10, 7, 12);
+}, watch);
+cue("rotate", 8, 8, () => {
+    release(); put(8, 8, 0); wait(10); seat(8, 8, "pushZ"); wait(30);
+    put(8, 8, "pushX"); arrow(7, 8, 9, 8);
+});
+cue("test", 9, 8, () => {
+    trip(); tandem(6, 7, 10, 7, 12);
+    scene.outline("free", at(9, 6), at(9, 6), 50, clear);
+}, clear);
+cue("reset", 8, 8, () => {
+    release(); scene.rotateCamera(-35, 52); wait(30);
+    trip(); tandem(6, 7, 10, 7, 10);
+}, fit);
+done(9, 6);

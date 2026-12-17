@@ -1,0 +1,20 @@
+bench("fork", 6, 7, 10, 10, 4.9, 26, [[6, 8, "driveZ"], [7, 8, "webZ"], [8, 8, "sense"],
+    [10, 7, "driveZ"], [10, 8, "shaftZ"], [10, 9, "rodZ"], [10, 10, "rollerZ"]]);
+cue("target", 10, 8, () => {
+    wait(15); seat(9, 8, "forkX"); arrow(9, 8, 10, 8, fit, 1.96);
+});
+cue("open", 9, 8, () => {
+    tandem(6, 8, 10, 7, 5); stock("steel", 7, 7.75); travel(0, .55, 10); tandem(6, 8, 10, 7, 3);
+    put(7, 8, "full"); put(8, 8, "tripped"); tandem(6, 8, 10, 7, 12);
+}, watch);
+cue("recover", 7, 8, () => {
+    seat(7, 9, "chest"); put(7, 8, "webZ");
+    travel(0, .7, 12); tandem(6, 8, 10, 7, 3); collect(); put(8, 8, "sense");
+    tandem(6, 8, 10, 7, 14);
+}, clear);
+cue("manual", 10, 8, () => {
+    put(10, 8, "openZ"); put(7, 9, 0); stock("steel", 7, 8.3); put(8, 8, "tripped");
+    tandem(6, 8, 10, 7, 7); collect(); put(8, 8, "sense"); tandem(6, 8, 10, 7, 8);
+    put(10, 8, "shaftZ"); tandem(6, 8, 10, 7, 8);
+}, fit, 148);
+done(10, 10);

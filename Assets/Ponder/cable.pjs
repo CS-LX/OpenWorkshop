@@ -1,0 +1,18 @@
+branchBench("cable");
+cue("span", 8, 8, () => {
+    wait(12); seat(8, 8, "wire"); arrow(7, 8, 9, 8, fit, 1.98);
+});
+cue("branch", 8, 7, () => {
+    seat(8, 7, "wire"); seat(8, 6, "wire");
+    arrow(8, 8, 8, 6, fit, 1.9);
+});
+cue("pull", 7, 8, () => {
+    trip(); arrow(8, 6, 9, 6, watch, 2.05);
+    tandem(6, 7, 10, 7, 12);
+}, watch);
+cue("riser", 8, 7, () => {
+    release(); put(8, 7, 0); scene.rotateCamera(-47, 50);
+    for (const z of [8, 7, 6]) seat(8, z, "wire", 2);
+    trip(); tandem(6, 7, 10, 7, 12);
+}, clear, 158);
+done(9, 6);

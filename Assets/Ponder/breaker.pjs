@@ -1,0 +1,21 @@
+bench("breaker", 7, 7, 11, 9, 4.1, 24, [[7, 8, "driveZ"], [8, 8, "ramX"], [9, 8, "dieX"]]);
+cue("swap", 9, 8, () => {
+    wait(20); put(9, 8, 0); wait(12); seat(9, 8, "teethX"); scene.rotateCamera(-26, 52);
+});
+cue("count", 9, 8, () => {
+    stock("ore", 9, 8); wait(16);
+    for (let i = 0; i < 2; i++) {
+        spin(7, 8, 4); collect(); wait(5); spin(7, 8, 2); stock("ore", 9, 8); spin(7, 8, 2);
+    }
+}, watch);
+cue("crush", 9, 8, () => {
+    wait(14); spin(7, 8, 4, 5); collect(); wait(6); spin(7, 8, 2, 5);
+    stock("dust", 9, 8); spin(7, 8, 2, 5);
+    send(7, 8, .46, 0, 3); put(9, 8, "teethWaiting");
+}, watch);
+cue("pair", 10, 8, () => {
+    seat(11, 8, "chest"); seat(10, 8, "rollerX"); put(9, 8, "teethX");
+    send(7, 8, 1.54, 0, 10); collect(); wait(10);
+    stock("dust", 9.46, 8); send(7, 8, 1.54, 0, 10); collect();
+}, clear, 150);
+done(11, 8);

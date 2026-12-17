@@ -1,0 +1,18 @@
+bench("feeder", 6, 7, 10, 9, 4.15, 29, [[6, 8, "chest"], [7, 7, "driveZ"], [8, 8, "rollerX"], [9, 8, "rollerX"]]);
+cue("rear", 7, 8, () => {
+    wait(14); seat(7, 8, "feedX"); arrow(6, 8, 7.8, 8, fit, 2.08);
+});
+cue("single", 7, 7, () => {
+    wait(12); stock("steel", 6.54, 8);
+    send(7, 7, 1, 0, 4); send(7, 7, 1.76, 0, 11);
+    put(9, 8, "halted");
+}, clear);
+cue("queue", 9, 8, () => {
+    stock("steel", 6.54, 8, "next"); send(7, 7, 1, 0, 4, "next");
+    send(7, 7, .96, 0, 6, "next"); spin(7, 7, 6);
+}, watch);
+cue("drain", 10, 8, () => {
+    wait(12); seat(10, 8, "chest"); put(9, 8, "rollerX");
+    send(7, 7, .7, 0, 5); collect(); send(7, 7, 1.5, 0, 10, "next"); collect("next");
+}, clear);
+done(10, 8);

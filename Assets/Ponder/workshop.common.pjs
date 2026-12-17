@@ -1,0 +1,83 @@
+// One workbench per chapter. +X runs across the bench, +Z runs toward the operator.
+// Coordinates below are cell addresses. Stock and arrows use the centre of the same cells.
+const fit = [116, 207, 237], watch = [251, 197, 83], clear = [118, 225, 158];
+let lesson, spent = 0, phase = 0;
+function at(x, z, y = 1) { return [x, y, z]; }
+function point(x, z, h = 1.6) { return [x + .5, h, z + .5]; }
+function put(x, z, part, y = 1) { scene.fill(at(x, z, y), at(x, z, y), part); }
+function wait(ticks) { scene.idle(ticks); spent += ticks; }
+function bench(id, x0, z0, x1, z1, zoom, yaw, layout) {
+    lesson = id;
+    scene.camera(point((x0 + x1) / 2, (z0 + z1) / 2, .99), zoom, yaw);
+    scene.fill(at(x0, z0, 0), at(x1, z1, 0), "floor");
+    for (const part of layout) put(...part);
+    scene.show("base", [0, -.35, 0], 10);
+}
+// Merge after seating a part. The next frame meshes the joined belt, shaft or cable as one line.
+function seat(x, z, part, y = 1) {
+    put(x, z, part, y);
+    scene.section("fitting", at(x, z, y), at(x, z, y));
+    scene.show("fitting", [0, .7, 0], 10);
+    wait(10);
+    scene.merge("fitting", "base");
+}
+function cue(name, x, z, action, color = fit, duration = 126, y = 1) {
+    const key = lesson + "." + name;
+    scene.keyframe(key + ".title");
+    scene.text("caption", key, point(x, z, y + .65), duration - 4);
+    scene.outline("focus", at(x, z, y), at(x, z, y), 58, color);
+    spent = 0;
+    action();
+    if (spent > duration) throw new Error("Overlong step " + key);
+    wait(duration - spent);
+}
+function arrow(x, z, u, v, color = fit, h = 1.88, duration = 48) {
+    const dx = Math.sign(u - x), dz = Math.sign(v - z);
+    const tip = point(u, v, h);
+    scene.line("path", point(x, z, h), tip, duration, color);
+    for (const s of [-1, 1])
+        scene.line("tip" + s, tip, point(u - .19 * dx + .11 * dz * s, v - .19 * dz + .11 * dx * s, h), duration, color);
+}
+function stock(kind, x, z, id = "piece") {
+    const alongZ = lesson === "probe" || lesson === "stop" || lesson === "cable" ||
+        lesson === "pushrod" || lesson === "fork" || lesson === "ram";
+    scene.item(id, kind === "steel" && alongZ ? "steelZ" : kind, point(x, z, 1.464));
+}
+function travel(dx, dz, ticks, id = "piece") { scene.moveItem(id, [dx, 0, dz], ticks); }
+function collect(id = "piece") { scene.removeItem(id); }
+// Change one input sample, not every machine. The real port graph determines what can turn.
+function spin(x, z, count = 8, interval = 4, source = "turn") {
+    for (let i = 0; i < count; i++) {
+        wait(interval);
+        phase = (phase + 1) % 16;
+        put(x, z, source + (source === "turn" ? phase : phase % 8));
+    }
+}
+function send(x, z, dx, dz, count = 8, id = "piece") {
+    travel(dx, dz, count * 4, id);
+    spin(x, z, count);
+}
+function done(x, z) {
+    scene.success(point(x, z, 1.92), 28);
+    wait(30);
+    scene.finish();
+}
+
+// Two independently powered lines let a stopped branch clear its own backlog.
+function tandem(x, z, otherX, otherZ, count) {
+    for (let i = 0; i < count; i++) {
+        spin(x, z, 1);
+        put(otherX, otherZ, "turn" + phase);
+    }
+}
+function branchBench(id) {
+    bench(id, 6, 6, 10, 9, 4.8, 27, [[6, 7, "driveZ"], [6, 8, "webZ"], [7, 8, "sense"],
+        [9, 8, "stopX"], [10, 8, "webZ"], [10, 7, "driveZ"], [10, 6, "webZ"], [9, 6, "stopX"]]);
+}
+function trip() {
+    stock("steel", 6, 7.78); travel(0, .52, 11); tandem(6, 7, 10, 7, 3);
+    put(6, 8, "full"); put(7, 8, "tripped");
+}
+function release() {
+    collect(); put(6, 8, "webZ"); put(7, 8, "sense");
+}

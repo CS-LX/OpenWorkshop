@@ -8,6 +8,19 @@
 
 ![铜、钢混合进料的压板分拣线](Art/Workshop.png)
 
+## 在游戏里看思索教程
+
+装有 RealmEX 时，进入世界，打开**暂停菜单 → 思索教程**，搜索「反黑盒」或构件全名。每个构件都有自己的章节。可以暂停、拖动视角，或沿时间轴回看某一步。新手可以先看「手摇驱动座」，再跟着「不锈钢平砧」做第一块钢板。
+
+| 教程组 | 可以动手验证什么 |
+| --- | --- |
+| 首件加工 | 手摇驱动座给辊道供力，偏心冲头在不锈钢平砧上两击压板，换合金齿砧后三击碎矿。 |
+| 送料与分拣 | 橡胶轮取料台从箱子取件，绿面连续带接长，镀锌辊道拐弯或横推，铝合金摆臂分流台按样品选路。 |
+| 轴系与分动 | 冷拉钢传动杆对齐轴端，万向联轴座变速和分动，铸钢飞轮座断开后滑行，机械输出法兰带动鼓风机。 |
+| 机械联锁 | 滚轮探杆控制升降挡停器，用机械推拉索分支，换刚性控制连杆隔开相邻线路，用离合拨叉只停一支。 |
+
+教程用独立场景分步演示，时间轴控制演示速度，物品和设备不进入玩家存档。没有安装 RealmEX 时，工坊的制作与运行保持不变。
+
 ## 先压出第一块钢板
 
 在使用 Survivalcraft API 1.9.5.1 的宿主中，将 OpenWorkshop.scmod 与工业时代 2 1.0.0.2、RecipaediaEX 2.0.0.3 放在同一 Mods 目录，并保留工业时代 2 已有依赖。创造模式在「机器」分类查找，直杆的名称是「冷拉钢传动杆」。生存模式可以在配方图鉴按下图名称找材料。第一套工位只需铁锭、钢锭、木棍和钢齿轮，暂时不需要发动机和高级塑料。
@@ -157,6 +170,7 @@ $game = (Get-Content -Raw -Encoding UTF8 SCIENEW/tools/pack.config.json | Conver
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Transmission
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Factory
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Control
+& ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Ponder
 ```
 
 构建包在 `Addons/OpenWorkshop/bin/Debug/net10.0/OpenWorkshop.scmod`。独立预览器从打好的包读模型、纹理、语言、方块表、数据库和配方，用 Test 构建的运行时代码、宿主图形设备及工业时代 2 的真实配方和箱子组件进行验证。预览场景在内存里建立，使用三只箱子和创造引擎。它不打开正常存档，也没有覆盖真实玩家的点击、放置、破坏和跨区块游玩。
@@ -164,3 +178,5 @@ $game = (Get-Content -Raw -Encoding UTF8 SCIENEW/tools/pack.config.json | Conver
 原装配复验输出在 `bin/Preview`。加 `-LineShaft` 后在 `bin/Preview/Linkage` 生成 288 帧传动演示和四个定点视角，并核对三处接缝的顶点与纹理、运行中断开离合、读档恢复和两路出料。加 `-Transmission` 后在 `bin/Preview/Transmission` 检查三种方向的杆芯、选取框和六个旋转端面是否居中，生成引擎侧视图与斜视图，逐个检查六向接口，并验证引擎、传动杆、飞轮、冲压机和工业时代 2 鼓风机的联动。加 `-Factory` 将复验双跨车间的六面安装、回路、离合、分路供能、成品守恒和断电。加 `-Factory -Stills` 只输出定点图和关键帧。演示静音，正常游玩有冲击音和碎料效果。
 
 `-Control` 在双跨车间中给钢板线接入联锁，以一只没有空位的箱子制造积料。它会核对取料数量、离合断开、独立风机和另一条铜板线的动力、清空后的复位及成品总数。加入 `-Stills` 只出开、停、恢复三个时刻的图片。
+
+使用 `-Ponder` 时需要主仓库的 RealmEX 源码。预览器从本地模组包发现[教程清单](Assets/Ponder/openworkshop.ponder.xml)，回放中英文各 17 章，检查不同安装朝向的物品关联、章节跳转、联锁和机构连接。截图在 `bin/Preview/Ponder`。生产模组不引用或内置 RealmEX 程序集。

@@ -1,0 +1,17 @@
+bench("roller", 7, 7, 10, 9, 4.35, 31, [[7, 7, "driveZ"], [8, 7, "rollerX"], [9, 8, "rollerZ"], [9, 9, "chest"]]);
+cue("elbow", 9, 7, () => {
+    wait(12); seat(9, 7, "rollerZ"); arrow(8, 7, 9, 7); wait(46); arrow(9, 7, 9, 8);
+});
+cue("roll", 9, 8, () => {
+    stock("steel", 8, 7); wait(14); send(7, 7, 1, 0, 6); send(7, 7, 0, 2, 13); collect();
+}, clear);
+cue("tool", 8, 8, () => {
+    seat(10, 8, "chest"); seat(8, 8, "ramX");
+    arrow(8, 8, 9.94, 8, watch, 2.09);
+    scene.rotateCamera(-23, 48);
+}, watch);
+cue("side", 9, 8, () => {
+    stock("steel", 8, 7); send(7, 7, 1, 0, 6); send(7, 7, 0, 1, 6);
+    spin(7, 7, 3); travel(.42, 0, 8); spin(7, 7, 2); send(7, 7, .58, 0, 4); collect();
+}, clear);
+done(10, 8);

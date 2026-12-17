@@ -1,0 +1,156 @@
+<PonderPack Version="2" Namespace="openworkshop">
+  <Locale Name="en-US" File="lang/en-US.json" />
+  <Locale Name="zh-CN" File="lang/zh-CN.json" />
+  <Palette>
+    <Block Id="drive" CraftingId="owdrive" />
+    <Block Id="ram" CraftingId="owram" />
+    <Block Id="platen" CraftingId="owplaten" />
+    <Block Id="breaker" CraftingId="owbreaker" />
+    <Block Id="feeder" CraftingId="owfeeder" />
+    <Block Id="belt" CraftingId="owbelt" />
+    <Block Id="roller" CraftingId="owroller" />
+    <Block Id="junction" CraftingId="owjunction" />
+    <Block Id="rod" CraftingId="owrod" />
+    <Block Id="shaft" CraftingId="owshaft" />
+    <Block Id="flywheel" CraftingId="owflywheel" />
+    <Block Id="outlet" CraftingId="owoutlet" />
+    <Block Id="probe" CraftingId="owprobe" />
+    <Block Id="stop" CraftingId="owstop" />
+    <Block Id="cable" CraftingId="owcable" />
+    <Block Id="pushrod" CraftingId="owpushrod" />
+    <Block Id="fork" CraftingId="owfork" />
+    <!-- In the isolated mesh only: 1024 * (1 + pose), plus the normal orientation. -->
+    <Block Id="webWaiting" CraftingId="owbelt" DataOffset="2049" />
+    <Block Id="rollerWest" CraftingId="owroller" DataOffset="1027" />
+    <Block Id="floor" CraftingId="basaltslab" DataOffset="1" />
+    <Block Id="chest" CraftingId="chest" />
+    <Block Id="engine" CraftingId="CreativeEngineDevice" />
+    <Block Id="blower" CraftingId="AirBlowerDevice" />
+    <!-- Item actors only. 32..37 select real workpiece meshes at table scale (PonderAssembly.Sample). -->
+    <Block Id="steel" CraftingId="owplaten" DataOffset="32769" />
+    <Block Id="steelZ" CraftingId="owplaten" DataOffset="32768" />
+    <Block Id="thin" CraftingId="owplaten" DataOffset="33793" />
+    <Block Id="plate" CraftingId="owplaten" DataOffset="34817" />
+    <Block Id="copper" CraftingId="owplaten" DataOffset="35840" />
+    <Block Id="ore" CraftingId="owbreaker" DataOffset="36865" />
+    <Block Id="dust" CraftingId="owbreaker" DataOffset="37889" />
+    <!-- Station poses. Shaft numbers follow Coupling. Probe 1 pulls and 2 waits for a jam. -->
+    <Block Id="driveZ" CraftingId="owdrive" DataOffset="1024" />
+    <Block Id="rodX" CraftingId="owrod" DataOffset="1025" />
+    <Block Id="rodZ" CraftingId="owrod" DataOffset="1024" />
+    <Block Id="rodY" CraftingId="owrod" DataOffset="1026" />
+    <Block Id="shaftX" CraftingId="owshaft" DataOffset="1025" />
+    <Block Id="shaftZ" CraftingId="owshaft" DataOffset="1024" />
+    <Block Id="slow" CraftingId="owshaft" DataOffset="2049" />
+    <Block Id="fast" CraftingId="owshaft" DataOffset="3073" />
+    <Block Id="split" CraftingId="owshaft" DataOffset="4097" />
+    <Block Id="open" CraftingId="owshaft" DataOffset="5121" />
+    <Block Id="openZ" CraftingId="owshaft" DataOffset="5120" />
+    <Block Id="flyX" CraftingId="owflywheel" DataOffset="1025" />
+    <Block Id="outletX" CraftingId="owoutlet" DataOffset="1025" />
+    <Block Id="outletBack" CraftingId="owoutlet" DataOffset="1027" />
+    <Block Id="ramX" CraftingId="owram" DataOffset="1025" />
+    <Block Id="ramZ" CraftingId="owram" DataOffset="1024" />
+    <Block Id="dieX" CraftingId="owplaten" DataOffset="1025" />
+    <Block Id="teethX" CraftingId="owbreaker" DataOffset="1025" />
+    <Block Id="rollerX" CraftingId="owroller" DataOffset="1025" />
+    <Block Id="rollerZ" CraftingId="owroller" DataOffset="1024" />
+    <Block Id="halted" CraftingId="owroller" DataOffset="2049" />
+    <Block Id="webX" CraftingId="owbelt" DataOffset="1025" />
+    <Block Id="reverse" CraftingId="owbelt" DataOffset="1027" />
+    <Block Id="webZ" CraftingId="owbelt" DataOffset="1024" />
+    <Block Id="full" CraftingId="owbelt" DataOffset="2048" />
+    <Block Id="feedX" CraftingId="owfeeder" DataOffset="1025" />
+    <Block Id="feedZ" CraftingId="owfeeder" DataOffset="1024" />
+    <Block Id="gate" CraftingId="owjunction" DataOffset="1024" />
+    <Block Id="divert" CraftingId="owjunction" DataOffset="2048" />
+    <Block Id="left" CraftingId="owjunction" DataOffset="3072" />
+    <Block Id="sense" CraftingId="owprobe" DataOffset="1027" />
+    <Block Id="tripped" CraftingId="owprobe" DataOffset="2051" />
+    <Block Id="timing" CraftingId="owprobe" DataOffset="3075" />
+    <Block Id="wrong" CraftingId="owprobe" DataOffset="1024" />
+    <Block Id="wire" CraftingId="owcable" DataOffset="1024" />
+    <Block Id="stopX" CraftingId="owstop" DataOffset="1025" />
+    <Block Id="forkX" CraftingId="owfork" DataOffset="1025" />
+    <Block Id="pushX" CraftingId="owpushrod" DataOffset="1025" />
+    <Block Id="pushZ" CraftingId="owpushrod" DataOffset="1024" />
+    <Block Id="dieWaiting" CraftingId="owplaten" DataOffset="2049" />
+    <Block Id="teethWaiting" CraftingId="owbreaker" DataOffset="2049" />
+    <!-- The clock advances by eighth-turns. A full reduction cycle needs two input revolutions. -->
+    <Block Id="turn0" CraftingId="owdrive" DataOffset="2048" />
+    <Block Id="turn1" CraftingId="owdrive" DataOffset="3072" />
+    <Block Id="turn2" CraftingId="owdrive" DataOffset="4096" />
+    <Block Id="turn3" CraftingId="owdrive" DataOffset="5120" />
+    <Block Id="turn4" CraftingId="owdrive" DataOffset="6144" />
+    <Block Id="turn5" CraftingId="owdrive" DataOffset="7168" />
+    <Block Id="turn6" CraftingId="owdrive" DataOffset="8192" />
+    <Block Id="turn7" CraftingId="owdrive" DataOffset="9216" />
+    <Block Id="turn8" CraftingId="owdrive" DataOffset="10240" />
+    <Block Id="turn9" CraftingId="owdrive" DataOffset="11264" />
+    <Block Id="turn10" CraftingId="owdrive" DataOffset="12288" />
+    <Block Id="turn11" CraftingId="owdrive" DataOffset="13312" />
+    <Block Id="turn12" CraftingId="owdrive" DataOffset="14336" />
+    <Block Id="turn13" CraftingId="owdrive" DataOffset="15360" />
+    <Block Id="turn14" CraftingId="owdrive" DataOffset="16384" />
+    <Block Id="turn15" CraftingId="owdrive" DataOffset="17408" />
+    <Block Id="coast0" CraftingId="owflywheel" DataOffset="2049" />
+    <Block Id="coast1" CraftingId="owflywheel" DataOffset="3073" />
+    <Block Id="coast2" CraftingId="owflywheel" DataOffset="4097" />
+    <Block Id="coast3" CraftingId="owflywheel" DataOffset="5121" />
+    <Block Id="coast4" CraftingId="owflywheel" DataOffset="6145" />
+    <Block Id="coast5" CraftingId="owflywheel" DataOffset="7169" />
+    <Block Id="coast6" CraftingId="owflywheel" DataOffset="8193" />
+    <Block Id="coast7" CraftingId="owflywheel" DataOffset="9217" />
+    <Block Id="motor0" CraftingId="owrod" DataOffset="2049" />
+    <Block Id="motor1" CraftingId="owrod" DataOffset="3073" />
+    <Block Id="motor2" CraftingId="owrod" DataOffset="4097" />
+    <Block Id="motor3" CraftingId="owrod" DataOffset="5121" />
+    <Block Id="motor4" CraftingId="owrod" DataOffset="6145" />
+    <Block Id="motor5" CraftingId="owrod" DataOffset="7169" />
+    <Block Id="motor6" CraftingId="owrod" DataOffset="8193" />
+    <Block Id="motor7" CraftingId="owrod" DataOffset="9217" />
+  </Palette>
+  <Tag Id="workshop" Text="tag.workshop" />
+
+  <Series Id="forming" Text="series.forming" Order="100" />
+  <Tutorial Id="drive" Text="chapter.drive" Script="drive.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="drive" Series="forming" Order="110" />
+  <Tutorial Id="ram" Text="chapter.ram" Script="ram.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="ram" Series="forming" Order="120" />
+  <Tutorial Id="platen" Text="chapter.platen" Script="platen.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="platen" Series="forming" Order="130" />
+  <Tutorial Id="breaker" Text="chapter.breaker" Script="breaker.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="breaker" Series="forming" Order="140" />
+
+  <Series Id="handling" Text="series.handling" Order="110" />
+  <Tutorial Id="feeder" Text="chapter.feeder" Script="feeder.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="feeder" Series="handling" Order="210" />
+  <Tutorial Id="belt" Text="chapter.belt" Script="belt.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="belt" Series="handling" Order="220" />
+  <Tutorial Id="roller" Text="chapter.roller" Script="roller.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="roller" Series="handling" Order="230" />
+  <Tutorial Id="junction" Text="chapter.junction" Script="junction.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="junction" Series="handling" Order="240" />
+
+  <Series Id="power" Text="series.power" Order="120" />
+  <Tutorial Id="rod" Text="chapter.rod" Script="rod.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="rod" Series="power" Order="310" />
+  <Tutorial Id="shaft" Text="chapter.shaft" Script="shaft.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="shaft" Series="power" Order="320" />
+  <Tutorial Id="flywheel" Text="chapter.flywheel" Script="flywheel.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="flywheel" Series="power" Order="330" />
+  <Tutorial Id="outlet" Text="chapter.outlet" Script="outlet.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="outlet" Series="power" Order="340" />
+
+  <Series Id="control" Text="series.control" Order="130" />
+  <Tutorial Id="probe" Text="chapter.probe" Script="probe.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="probe" Series="control" Order="410" />
+  <Tutorial Id="stop" Text="chapter.stop" Script="stop.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="stop" Series="control" Order="420" />
+  <Tutorial Id="cable" Text="chapter.cable" Script="cable.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="cable" Series="control" Order="430" />
+  <Tutorial Id="pushrod" Text="chapter.pushrod" Script="pushrod.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="pushrod" Series="control" Order="440" />
+  <Tutorial Id="fork" Text="chapter.fork" Script="fork.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="fork" Series="control" Order="450" />
+</PonderPack>

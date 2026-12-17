@@ -1,0 +1,19 @@
+bench("probe", 6, 7, 9, 9, 3.95, 26, [[6, 8, "driveZ"], [7, 8, "webZ"], [8, 8, "wrong"]]);
+cue("face", 8, 8, () => {
+    wait(28); put(8, 8, "sense"); arrow(8, 8, 7, 8, fit, 1.92);
+});
+cue("touch", 7, 8, () => {
+    stock("steel", 7, 7.72); wait(15); send(6, 8, 0, .58, 3);
+    put(8, 8, "tripped"); put(7, 8, "full"); spin(6, 8, 8);
+}, watch);
+cue("release", 8, 8, () => {
+    wait(18); seat(7, 9, "chest"); put(7, 8, "webZ");
+    send(6, 8, 0, .68, 4); collect(); put(8, 8, "sense"); spin(6, 8, 8);
+}, clear);
+cue("delay", 8, 8, () => {
+    put(7, 9, 0); stock("steel", 7, 7.8); send(6, 8, 0, .50, 3);
+    put(8, 8, "timing"); put(7, 8, "full"); wait(7);
+    put(8, 8, "tripped"); spin(6, 8, 8);
+    wait(30); collect(); put(8, 8, "sense"); put(7, 8, "webZ");
+}, watch, 148);
+done(8, 8);

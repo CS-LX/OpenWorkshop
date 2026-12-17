@@ -1,0 +1,18 @@
+bench("belt", 6, 7, 10, 9, 4, 26, [[6, 8, "driveZ"], [7, 8, "webX"], [9, 8, "webX"], [10, 8, "webX"]]);
+cue("join", 8, 8, () => {
+    wait(25); seat(8, 8, "webX"); arrow(7, 8, 10, 8, fit, 1.68);
+});
+cue("run", 7, 8, () => {
+    stock("steel", 7, 8); wait(12);
+    send(6, 8, 3.3, 0, 13); put(10, 8, "webWaiting");
+    spin(6, 8, 4); collect(); put(10, 8, "webX");
+}, clear);
+cue("break", 8, 8, () => {
+    wait(14); put(8, 8, 0); scene.rotateCamera(-36, 52); spin(6, 8, 10);
+}, watch);
+cue("turn", 8, 8, () => {
+    seat(8, 8, "reverse"); stock("steel", 7, 8); send(6, 8, .48, 0, 2);
+    put(7, 8, "webWaiting"); wait(34); put(7, 8, "webX"); put(8, 8, "webX");
+    arrow(7, 8, 10, 8, clear); send(6, 8, 2.82, 0, 11); put(10, 8, "webWaiting");
+}, fit, 148);
+done(10, 8);

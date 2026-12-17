@@ -1,0 +1,16 @@
+bench("flywheel", 6, 7, 10, 9, 4.2, 34, [[6, 8, "driveZ"], [7, 8, "shaftX"], [9, 8, "rodX"], [10, 8, "rollerX"]]);
+cue("fit", 8, 8, () => {
+    wait(18); seat(8, 8, "flyX"); arrow(7, 8, 9, 8);
+});
+cue("inertia", 8, 8, () => {
+    spin(6, 8, 3, 9); spin(6, 8, 5, 6); spin(6, 8, 10, 3);
+}, clear);
+cue("coast", 7, 8, () => {
+    put(7, 8, "open"); spin(8, 8, 5, 4, "coast"); spin(8, 8, 4, 7, "coast");
+    spin(8, 8, 3, 11, "coast");
+}, watch);
+cue("stop", 8, 8, () => {
+    wait(8); put(8, 8, "flyX"); put(6, 8, "driveZ"); wait(32);
+    put(7, 8, "shaftX"); spin(6, 8, 4, 8); spin(6, 8, 6, 5);
+}, fit, 144);
+done(8, 8);

@@ -40,6 +40,12 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         }
         // A bare shaft has no housing to carry a lamp.
         if (s.Kind is Part.Rod or Part.Pushrod or Part.Cable) return;
+        var (spot, light) = Lamp(s);
+        Matrix lamp = Matrix.CreateTranslation(spot) * world;
+        BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Get("Signal"), WorkshopMeshes.Skin, light, 1, ref lamp, env);
+    }
+
+    internal static (Vector3 Spot, Color Light) Lamp(Station s) {
         Color light = s.State switch {
             Condition.NoTarget or Condition.NoRecipe or Condition.Stalled or Condition.Conflict or Condition.GearConflict => new Color(255, 67, 35),
             Condition.Held or Condition.Pulled or Condition.Blocked or Condition.NoRam or Condition.NeedEngine or Condition.UnderSpeed => new Color(255, 177, 26),
@@ -59,12 +65,11 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             Part.Feeder => new Vector3(.414f, .457f, .071f),
             _ => new Vector3(.414f, .457f, -.148f)
         };
-        Matrix lamp = Matrix.CreateTranslation(spot) * world;
-        BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Get("Signal"), WorkshopMeshes.Skin, light, 1, ref lamp, env);
+        return (spot, light);
     }
 
-    const float StockSize = .285f;
-    static (float Bottom,float Height) StockDimensions(int value) {
+    internal const float StockSize = .285f;
+    internal static (float Bottom,float Height) StockDimensions(int value) {
         int contents = Terrain.ExtractContents(value);
         if (BlocksManager.Blocks[contents] is IngotBlock) return (.2f*StockSize,.4f*StockSize);
         if (contents == BaseItemBlock.Index) {

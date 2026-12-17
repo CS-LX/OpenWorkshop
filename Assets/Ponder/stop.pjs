@@ -1,0 +1,22 @@
+bench("stop", 6, 7, 11, 9, 4.65, 21, [[6, 8, "driveZ"], [7, 8, "webZ"], [8, 8, "sense"],
+    [10, 7, "chest"], [10, 8, "feedZ"], [11, 8, "driveZ"]]);
+cue("pair", 9, 8, () => {
+    wait(16); seat(9, 8, "stopX"); arrow(8.5, 8, 9.9, 8, fit, 2.05);
+});
+cue("hold", 7, 8, () => {
+    stock("steel", 10, 7.57, "waiting"); travel(0, .43, 14, "waiting");
+    stock("steel", 7, 7.84); travel(0, .46, 8); tandem(6, 8, 11, 8, 2);
+    put(7, 8, "full"); put(8, 8, "tripped");
+    arrow(8, 8, 9, 8, watch);
+    tandem(6, 8, 11, 8, 14);
+}, watch);
+cue("wait", 10, 8, () => {
+    scene.rotateCamera(-43, 66); tandem(6, 8, 11, 8, 18);
+}, watch);
+cue("release", 9, 8, () => {
+    seat(10, 9, "chest"); wait(10); collect();
+    put(7, 8, "webZ"); put(8, 8, "sense"); wait(12);
+    travel(0, 1, 22, "waiting"); tandem(6, 8, 11, 8, 6); collect("waiting");
+    stock("steel", 10, 7.56); travel(0, 1.44, 28); tandem(6, 8, 11, 8, 7); collect();
+}, clear, 148);
+done(10, 9);

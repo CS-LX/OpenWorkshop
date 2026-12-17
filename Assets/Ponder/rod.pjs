@@ -1,0 +1,20 @@
+bench("rod", 6, 7, 10, 9, 4.3, 27, [[6, 8, "driveZ"], [9, 8, "rollerX"], [10, 8, "chest"]]);
+cue("axis", 7, 8, () => {
+    wait(14); seat(7, 8, "rodX"); seat(8, 8, "rodZ");
+    spin(6, 8, 9);
+}, watch);
+cue("join", 8, 8, () => {
+    wait(20); put(8, 8, "rodX"); stock("steel", 9, 8);
+    arrow(6.5, 8, 8.8, 8, clear, 1.84);
+    send(6, 8, 1, 0, 6); collect(); spin(6, 8, 8);
+}, clear);
+cue("branch", 8, 8, () => {
+    wait(16); seat(8, 9, "rodX"); spin(6, 8, 12); scene.rotateCamera(-36, 40);
+}, watch);
+cue("riser", 8, 8, () => {
+    put(8, 9, 0); put(8, 8, "split"); wait(12);
+    seat(8, 8, "rodY", 2);
+    scene.camera(point(8, 8, 1.65), 4.6, 26);
+    spin(6, 8, 12);
+}, clear, 136);
+done(8, 8);

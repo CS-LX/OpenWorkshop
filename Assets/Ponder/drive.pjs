@@ -1,0 +1,20 @@
+bench("drive", 6, 7, 10, 9, 3.9, 24, [[7, 8, "driveZ"]]);
+cue("mount", 7, 8, () => {
+    wait(22); seat(8, 8, "rollerX");
+    arrow(7, 8, 8, 8);
+});
+cue("wind", 7, 8, () => {
+    stock("steel", 8, 8); wait(24);
+    send(7, 8, .3, 0, 2);
+    put(8, 8, "halted"); spin(7, 8, 10);
+}, watch);
+cue("release", 8, 8, () => {
+    wait(26); seat(9, 8, "chest"); put(8, 8, "rollerX");
+    send(7, 8, .69, 0, 5); collect(); spin(7, 8, 5);
+    scene.success(point(9, 8, 2), 26);
+}, clear);
+cue("shift", 7, 8, () => {
+    scene.rotateCamera(-29, 50); wait(24);
+    stock("steel", 8, 8); travel(1, 0, 42); spin(7, 8, 6, 7); collect();
+}, fit, 144);
+done(9, 8);

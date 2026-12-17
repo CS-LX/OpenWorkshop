@@ -64,8 +64,12 @@ internal static class WorkshopMeshes {
 
     // DrawMeshBlock copies the transformed vertices into its batch immediately. Reuse the
     // moving mesh on the render thread and keep terrain meshes immutable on terrain workers.
-    public static BlockMesh Lit(string name, Matrix transform, float phase = 0) {
+    public static BlockMesh Lit(string name, Matrix transform, float phase = 0, bool copy = false) {
         var mesh = Parts[name];
+        if (copy) {
+            mesh = new BlockMesh();
+            mesh.AppendBlockMesh(Parts[name]);
+        }
         if (Tracks.TryGetValue(name,out var strip)) {
             float length = name == "RubberBelt" ? Layout.FeederLength : Layout.BeltLength;
             float shift = (1 - phase) * length * 64 / Skin.Width;

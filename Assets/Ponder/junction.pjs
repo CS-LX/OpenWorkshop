@@ -1,0 +1,27 @@
+bench("junction", 7, 6, 10, 10, 5.05, 30, [[8, 6, "chest"], [8, 7, "feedZ"], [7, 7, "driveZ"],
+    [8, 8, "gate"], [8, 9, "rollerZ"], [8, 10, "chest"], [9, 8, "rollerX"], [10, 8, "chest"]]);
+function sort(piece, side) {
+    stock(piece, 8, 6.54);
+    send(7, 7, 0, .96, 4);
+    put(8, 8, side ? "divert" : "gate");
+    send(7, 7, 0, .5, 3);
+    send(7, 7, side ? 2 : 0, side ? 0 : 2, 12); collect();
+}
+cue("ports", 8, 8, () => {
+    arrow(8, 8, 8, 9.4); wait(48); arrow(8, 8, 9.4, 8, watch);
+});
+cue("alternate", 9, 8, () => {
+    sort("plate", false); sort("copper", true);
+}, clear, 168);
+cue("sample", 8, 8, () => {
+    put(8, 8, "gate"); stock("copper", 8, 8.03, "sample"); wait(35); collect("sample");
+    sort("copper", true);
+}, watch, 140);
+cue("pass", 8, 9, () => {
+    sort("plate", false); scene.success(point(8, 10, 2), 24);
+}, clear);
+cue("mirror", 8, 8, () => {
+    wait(20); put(8, 8, "left"); seat(7, 8, "rollerWest");
+    arrow(8, 8, 7, 8, watch);
+}, fit);
+done(7, 8);

@@ -149,11 +149,16 @@ public sealed class WorkshopBlock : Block {
 
     public override void GenerateTerrainVertices(BlockGeometryGenerator generator, TerrainGeometry geometry,
         int value, int x, int y, int z) {
-        generator.GenerateShadedMeshVertices(this, x, y, z, WorkshopMeshes.Body(Kind(value), Frame(value)), Color.White,
+        BlockMesh mesh = WorkshopMeshes.Body(Kind(value), Frame(value));
+        // Ponder meshes each visible section in a separate terrain, without the world's IDrawable.
+        if (PonderAssembly.IsSnapshot(value) && generator.Terrain != generator.SubsystemTerrain?.Terrain)
+            mesh = PonderAssembly.Mesh(generator.Terrain, new(x, y, z), mesh);
+        generator.GenerateShadedMeshVertices(this, x, y, z, mesh, Color.White,
             null, null, geometry.GetGeometry(WorkshopMeshes.Skin).SubsetOpaque);
     }
     public override void DrawBlock(PrimitivesRenderer3D renderer, int value, Color color, float size,
         ref Matrix matrix, DrawBlockEnvironmentData environment) {
+        if (PonderAssembly.DrawSample(renderer, value, matrix.Translation, environment)) return;
         BlocksManager.DrawMeshBlock(renderer, WorkshopMeshes.Icon(Kind(value)), WorkshopMeshes.Skin,
             color, size, ref matrix, environment);
     }
