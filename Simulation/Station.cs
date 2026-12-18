@@ -117,6 +117,9 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public Condition State;
     public bool Supplied;
     public bool ContactThisStep;
+    // Same material can leave and return while a finger is dragging the preceding piece.
+    // A drag is local to this live station, so its identity is never persisted.
+    public uint StockRevision { get; private set; }
     public bool Busy => Value != 0;
     public float Phase => Turns - MathF.Floor(Turns);
     public float Extension => Layout.Stroke(Phase);
@@ -130,6 +133,7 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
 
     public bool TryLoad(int value, int entry, bool atCenter = false) {
         if (!Kind.IsTable() || Busy || value == 0) return false;
+        StockRevision++;
         Value = value;
         Count = 1;
         Entry = entry & 3;

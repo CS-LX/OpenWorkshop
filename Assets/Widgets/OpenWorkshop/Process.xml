@@ -1,0 +1,10 @@
+<CanvasWidget xmlns="runtime-namespace:Game" Name="WorkProgress" IsHitTestVisible="false">
+  <LabelWidget Name="From" VerticalAlignment="Center" HorizontalAlignment="Near" DropShadow="false" Color="68,86,75" FontScale="0.86"/>
+  <LabelWidget Name="To" VerticalAlignment="Center" HorizontalAlignment="Far" DropShadow="false" Color="68,86,75" FontScale="0.86"/>
+  <ValueBarWidget Name="Steps" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4" BarBlending="false" LitBarColor="32,110,78" UnlitBarColor="185,194,177"/>
+  <CanvasWidget Name="Rail" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <RectangleWidget Size="Infinity,3" VerticalAlignment="Center" FillColor="170,181,164" OutlineColor="0,0,0,0"/>
+    <RectangleWidget Size="2,11" VerticalAlignment="Center" HorizontalAlignment="Center" FillColor="126,143,124" OutlineColor="0,0,0,0"/>
+    <RectangleWidget Name="Position" Size="12,14" FillColor="33,104,77" OutlineColor="232,231,218"/>
+  </CanvasWidget>
+</CanvasWidget>

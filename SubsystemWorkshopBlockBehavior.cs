@@ -85,104 +85,34 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
 
     public override bool OnInteract(TerrainRaycastResult ray, ComponentMiner miner) {
         var player = miner.ComponentPlayer;
-        int held = miner.ActiveBlockValue;
-        if (player == null || Terrain.ExtractContents(held) == WorkshopBlock.Index ||
-            m_line.At(ray.CellFace.Point) is not { } s) return false;
-        bool crouch = miner.ComponentCreature.ComponentBody.IsCrouching;
-        // A chest or engine can be placed directly against a deck without feeding it.
-        if (!crouch && held != 0 && BlocksManager.Blocks[Terrain.ExtractContents(held)].IsPlaceable_(held)
-            && Terrain.ExtractContents(held) != SCIENEW.BaseItemBlock.Index) return false;
-        void Hint(string message) => player.ComponentGui.DisplaySmallMessage(message, Color.White, false, false);
-        string Status() => $"{Label(s.State.ToString())}  ·  {s.Speed * 60:0} rpm";
-        string Name(int value) => BlocksManager.Blocks[Terrain.ExtractContents(value)].GetDisplayName(SubsystemTerrain, value);
-        if (s.Kind.IsControl() && !(s.Kind == Part.Pushrod && !crouch && held == 0)) {
-            if (held == 0 && crouch && s.Kind is not (Part.Cable or Part.Pushrod)) {
-                s.Reversed = !s.Reversed;
-                s.Dwell = 0;
-                Hint(Label(s.Kind == Part.Probe ? s.Reversed ? "JamMode" : "TouchMode" :
-                    s.Reversed ? "SpringOn" : "PullOn"));
-            } else if (!crouch && held == 0 && s.Kind != Part.Cable) TurnOnBase();
-            else Hint(Label(s.State.ToString()) + (s.ControlTarget is { } t ? " · " + Label(t.Kind.ToString()) : ""));
+        Point3 p = ray.CellFace.Point;
+        if (player == null || m_line.At(p) is not { } station) return false;
+        if (player.ComponentGui.ModalPanelWidget != null || DialogsManager.HasDialogsOrAnimations(player.GuiWidget)) return true;
+        var controls = new WorkshopControls(m_line, station, miner.Inventory, reverse => {
+            var tool = SCIENEW.BlockInterfaceResolver.ResolveAt<SCIENEW.IRotatableDevice>(SubsystemTerrain, p, out int value);
+            if (tool is WorkshopBlock && Kind(value) == station.Kind)
+                SubsystemTerrain.ChangeCell(p.X, p.Y, p.Z, tool.GetNextDirection(value, reverse));
+        });
+        Interaction intent = controls.Intent(ray.CellFace.Face);
+        if (intent == Interaction.PassThrough) return false;
+        if (intent == Interaction.Panel) {
+            player.ComponentGui.ModalPanelWidget = new WorkshopPanelWidget(controls, player.ComponentGui);
             return true;
         }
-        if (s.Kind.IsRotor() && s.Kind != Part.Drive && (crouch || held != 0) && s.Kind != Part.Shaft) {
-            string load = s.Supplied ? $"  ·  {Label("Load")} {s.LoadFraction * 100:0}%" : "";
-            Hint(Status() + load);
-            return true;
-        }
-        if (s.Kind.IsBar()) {
-            int axis = s.Face switch { 0 => 1, 1 => 4, _ => 0 };
-            Point3 pos = s.Position;
-            SubsystemTerrain.ChangeCell(pos.X, pos.Y, pos.Z, Make(s.Kind, axis));
-            Hint(Label(axis == 4 ? "Vertical" : axis == 1 ? "EastWest" : "NorthSouth"));
-            return true;
-        }
-        if (s.Kind == Part.Drive) {
-            if (crouch && held != 0) {
-                TurnOnBase();
-                return true;
-            }
-            if (!crouch) {
-                s.Wind();
-                Hint($"{Label("Wound")} {s.Winding:0} s  ·  {Label(s.Ratio.ToString())}");
-            }
-            else {
-                if (s.Disengaged) { s.Ratio = Ratio.Direct; s.Disengaged = false; }
-                else if (s.Ratio == Ratio.High) s.Disengaged = true;
-                else s.Ratio++;
-                Hint(Label(s.Disengaged ? "Open" : s.Ratio.ToString()) + "  ·  " + Status());
-            }
-            return true;
-        }
-        if (s.Kind == Part.Shaft && held == 0 && (crouch || s.Frame.LocalPort(ray.CellFace.Face) < 4)) {
-            if (!crouch) m_line.ToggleClutch(s);
-            else m_line.SetCoupling(s, s.ManualCoupling >= Coupling.Distributor ? Coupling.Straight : s.ManualCoupling + 1);
-            Hint(Label(s.ManualCoupling.ToString()) + (s.Interlocked ? " · " + Label("Held") : ""));
-            return true;
-        }
-        if (s.Kind == Part.Shaft && held != 0) {
-            Hint($"{Label(s.Coupling.ToString())}  ·  {Status()} → {s.OutputSpeed * 60:0} rpm");
-            return true;
-        }
-        if (s.Kind == Part.Junction && crouch) {
-            if (held != 0 || s.Sample != 0) {
-                s.Sample = held;
-                Hint(held != 0 ? Label("Route") + Name(held) : Label("Alternate"));
-            }
-            else {
-                s.Mirrored = !s.Mirrored;
-                m_line.Refresh();
-                Hint(Label("Mirror"));
-            }
-            return true;
-        }
-        if (crouch) {
-            Hint(Status() + (s.Busy ? $"  ·  {Name(s.Value)} ×{s.Count}" : ""));
-            return true;
-        }
-        if (s.Busy) {
-            if (held != 0) { Hint(Status() + "  ·  " + Label("Take")); return true; }
-            s.Count = ComponentInventoryBase.AcquireItems(miner.Inventory, s.Value, s.Count);
-            if (s.Count == 0) s.Clear();
-            else Eject(s);
-            return true;
-        }
-        if (held != 0) {
-            if (!s.Kind.IsTable()) { Hint(Status()); return true; }
-            var bag = miner.Inventory;
-            if (bag is ComponentCreativeInventory || bag.RemoveSlotItems(bag.ActiveSlotIndex, 1) == 1) {
-                s.TryLoad(held, s.Face, true);
-                Hint(Label("Loaded") + Name(held) + "  ·  " + Status());
-            }
-            return true;
-        }
-        TurnOnBase();
-        return true;
 
-        void TurnOnBase() {
-            Point3 p = s.Position;
-            SubsystemTerrain.ChangeCell(p.X,p.Y,p.Z,Make(s.Kind,s.Frame.Next));
-            Hint(Label(s.Kind.ToString()) + "  ·  " + Label("Rotate"));
+        int held = controls.Held;
+        ActionResult result = intent switch {
+            Interaction.Sample => controls.SetSample(held),
+            Interaction.Feed => controls.Apply(Operation.Load, held),
+            Interaction.Collect => controls.Apply(Operation.Take, station.Value),
+            _ => ActionResult.Unavailable
+        };
+        if (result != ActionResult.Done)
+            player.ComponentGui.DisplaySmallMessage(Label("Ui" + result), Color.White, false, false);
+        else if (intent == Interaction.Sample) {
+            string name = BlocksManager.Blocks[Terrain.ExtractContents(held)].GetDisplayName(SubsystemTerrain, held);
+            player.ComponentGui.DisplaySmallMessage(Label("Route") + name, Color.White, false, false);
         }
+        return true;
     }
 }

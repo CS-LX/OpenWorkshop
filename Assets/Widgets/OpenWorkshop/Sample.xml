@@ -1,0 +1,5 @@
+<CanvasWidget xmlns="runtime-namespace:Game" Name="Workshop.Sample">
+  <RectangleWidget Name="SampleWell" FillColor="187,208,207" OutlineColor="70,108,112" IsHitTestVisible="false"/>
+  <RectangleWidget Name="Funnel" HorizontalAlignment="Center" VerticalAlignment="Center" Size="26,26" FillColor="50,92,97" OutlineColor="0,0,0,0" IsHitTestVisible="false"/>
+  <BlockIconWidget Name="Example" Scale="0.89" IsHitTestVisible="false" />
+</CanvasWidget>

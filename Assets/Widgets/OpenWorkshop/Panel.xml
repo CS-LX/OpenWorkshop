@@ -1,0 +1,36 @@
+<CanvasWidget xmlns="runtime-namespace:Game">
+  <CanvasWidget Name="Machine">
+    <RectangleWidget FillColor="232,231,218" OutlineColor="53,68,62"/>
+    <CanvasWidget Name="Header" VerticalAlignment="Near" Size="Infinity,52">
+      <RectangleWidget FillColor="40,73,65" OutlineColor="37,56,49"/>
+      <BlockIconWidget Name="Model" Size="38,38" CanvasWidget.Position="8,7" IsHitTestVisible="false"/>
+      <LabelWidget DropShadow="false" Name="Title" Color="255,253,240" CanvasWidget.Position="51,0" TextAnchor="VerticalCenter"/>
+      <StackPanelWidget Name="Tools" Direction="Horizontal" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="3,0"/>
+    </CanvasWidget>
+    <CanvasWidget Name="Telemetry" CanvasWidget.Position="0,52">
+      <RectangleWidget FillColor="216,219,206" OutlineColor="0,0,0,0" Margin="1,0"/>
+      <RectangleWidget Name="Lamp" CanvasWidget.Position="9,10" Size="16,16" OutlineColor="0,0,0,0"/>
+      <LabelWidget DropShadow="false" Name="State" FontScale="0.9" CanvasWidget.Position="29,0" Color="41,57,51" TextAnchor="VerticalCenter"/>
+      <StackPanelWidget Name="Speed" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="12,0" Direction="Horizontal" IsHitTestVisible="false">
+        <RectangleWidget Name="Tacho" Size="20,20" VerticalAlignment="Center" Margin4="0,0,5,0" OutlineColor="0,0,0,0" FillColor="66,84,75"/>
+        <LabelWidget DropShadow="false" Name="Rpm" FontScale="0.9" Color="44,63,55" VerticalAlignment="Center" />
+      </StackPanelWidget>
+    </CanvasWidget>
+    <CanvasWidget Name="Information">
+      <RectangleWidget Name="InfoSign" CanvasWidget.Position="0,5" Size="22,22" FillColor="71,91,81" OutlineColor="0,0,0,0"/>
+      <LabelWidget DropShadow="false" Name="Detail" FontScale="0.9" TextAnchor="VerticalCenter" Color="51,68,60" CanvasWidget.Position="30,0"/>
+      <CanvasWidget Name="Reserve" Size="92,8" HorizontalAlignment="Far" VerticalAlignment="Center">
+        <RectangleWidget FillColor="189,194,178" OutlineColor="0,0,0,0"/>
+        <RectangleWidget Name="Energy" HorizontalAlignment="Near" FillColor="41,112,82" OutlineColor="0,0,0,0"/>
+        <RectangleWidget Size="2,8" CanvasWidget.Position="30,0" FillColor="232,231,218" OutlineColor="0,0,0,0"/>
+        <RectangleWidget Size="2,8" CanvasWidget.Position="60,0" FillColor="232,231,218" OutlineColor="0,0,0,0"/>
+      </CanvasWidget>
+    </CanvasWidget>
+    <CanvasWidget Name="Selector">
+      <RectangleWidget Size="Infinity,36" VerticalAlignment="Center" FillColor="207,211,197" OutlineColor="176,184,168"/>
+      <StackPanelWidget Name="Modes" Direction="Horizontal" VerticalAlignment="Center"/>
+    </CanvasWidget>
+    <CanvasWidget Name="Commands"/>
+    <RectangleWidget Name="Divider" FillColor="185,192,177" OutlineColor="0,0,0,0"/>
+  </CanvasWidget>
+</CanvasWidget>

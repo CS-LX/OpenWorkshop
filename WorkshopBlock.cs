@@ -13,7 +13,7 @@ public sealed class WorkshopLoader : ModLoader {
     }
 }
 
-public sealed class WorkshopBlock : Block {
+public sealed class WorkshopBlock : Block, IRotatableDevice {
     public static int Index = 555;
     public override bool IsIndexDynamic => false;
     static readonly BoundingBox[] Table = [new(new(0, 0, 0), new(1, .47f, 1))];
@@ -78,6 +78,22 @@ public sealed class WorkshopBlock : Block {
     public override bool IsFaceTransparent(SubsystemTerrain terrain, int face, int value) => true;
     public override bool IsPlacementTransparent_(int value) => true;
     public override bool IsInteractive(SubsystemTerrain terrain, int value) => true;
+    // The industrial screwdriver calls this through BlockInterfaceResolver for both tool directions.
+    // Rotation only touches the low two bits. The mounting plane, part ID and light stay intact.
+    public int GetNextDirection(int value, bool reverse = false) {
+        Part kind = Kind(value);
+        if (kind == Part.Cable) return value;
+        int data = Terrain.ExtractData(value);
+        int count = kind.IsBar() ? 3 : 4;
+        int current = kind.IsBar() && (data & 3) == 3 ? 1 : data & 3;
+        int turn = (current + (reverse ? count - 1 : 1)) % count;
+        return Terrain.ReplaceData(value, (data & ~3) | turn);
+    }
+
+    // Let a held workshop part extend a line against another interactive block first.
+    public override int GetPriorityPlace(int value, ComponentMiner miner) =>
+        IsPlaceable_(value) ? Math.Max(PriorityPlace, PriorityInteract + 1) : 0;
+
     public override string GetCategory(int value) => IEConstants.BlockCategory.Devices;
     public override string GetDisplayName(SubsystemTerrain terrain, int value) => Label(Kind(value).ToString());
     public override string GetDescription(int value) => Label(Kind(value) + "Guide");

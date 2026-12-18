@@ -1,0 +1,10 @@
+<CanvasWidget xmlns="runtime-namespace:Game">
+  <!-- Smaller visible face, full touch area. The host plays the sound only on a completed click. -->
+  <RectangleWidget Name="Face" Size="Infinity,36" Margin="2,0" VerticalAlignment="Center" OutlineColor="0,0,0,0" FillColor="0,0,0,0"/>
+  <StackPanelWidget Name="Legend" Direction="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="false">
+    <RectangleWidget Name="Sign" Size="22,22" OutlineColor="0,0,0,0" VerticalAlignment="Center" IsHitTestVisible="false"/>
+    <LabelWidget DropShadow="false" Name="Caption" VerticalAlignment="Center" IsHitTestVisible="false" />
+  </StackPanelWidget>
+  <RectangleWidget Name="Lock" Size="13,13" HorizontalAlignment="Far" VerticalAlignment="Far" Margin="6,7" FillColor="247,206,125" OutlineColor="0,0,0,0" IsHitTestVisible="false"/>
+  <ClickableWidget Name="Hit" SoundName="Audio/UI/ButtonClick"/>
+</CanvasWidget>

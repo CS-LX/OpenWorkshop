@@ -1,0 +1,14 @@
+<CanvasWidget xmlns="runtime-namespace:Game" Name="Workshop.Bag">
+  <RectangleWidget FillColor="222,224,211" OutlineColor="53,68,62"/>
+  <CanvasWidget Name="BagHeader" Size="Infinity,52" VerticalAlignment="Near">
+    <RectangleWidget FillColor="206,213,198" OutlineColor="0,0,0,0" Margin4="1,1,1,0"/>
+    <StackPanelWidget Name="BagName" Direction="Horizontal" HorizontalAlignment="Near" VerticalAlignment="Center" Margin="12,0">
+      <RectangleWidget Name="BagSign" Size="24,24" VerticalAlignment="Center" Margin4="0,0,7,0" FillColor="40,73,65" OutlineColor="0,0,0,0"/>
+      <LabelWidget DropShadow="false" Name="BagLabel" Color="38,60,51" VerticalAlignment="Center"/>
+    </StackPanelWidget>
+    <CanvasWidget Name="Pages" HorizontalAlignment="Far" Size="142,48" VerticalAlignment="Center" Margin="2,0">
+      <LabelWidget DropShadow="false" Name="Page" FontScale="0.9" CanvasWidget.Position="48,0" Size="46,48" TextAnchor="HorizontalCenter, VerticalCenter" Color="48,68,61"/>
+    </CanvasWidget>
+  </CanvasWidget>
+  <GridPanelWidget Name="InventoryGrid" ColumnsCount="4" RowsCount="4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+</CanvasWidget>

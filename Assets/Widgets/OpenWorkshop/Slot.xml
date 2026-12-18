@@ -1,0 +1,7 @@
+<CanvasWidget xmlns="runtime-namespace:Game" Margin="2,2">
+  <!-- Native slot still owns selection, splits, durability, count and the item drag. -->
+  <RectangleWidget Name="Well" FillColor="100,116,106" OutlineColor="76,91,82" OutlineThickness="1"/>
+  <InventorySlotWidget Name="Slot" CenterColor="0,0,0,0" BevelColor="0,0,0,0" HideInteractiveOverlay="true" HideHighlightRectangle="true" />
+  <RectangleWidget Name="Selection" IsHitTestVisible="false" FillColor="0,0,0,0" OutlineColor="251,183,74" OutlineThickness="3" IsVisible="false"/>
+  <RectangleWidget Name="EmptySign" HorizontalAlignment="Center" VerticalAlignment="Center" Size="28,28" FillColor="226,231,216" OutlineColor="0,0,0,0" IsVisible="false" IsHitTestVisible="false"/>
+</CanvasWidget>

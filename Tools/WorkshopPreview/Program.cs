@@ -36,6 +36,7 @@ void Verify() {
         file.SetContentStream(new MemoryStream(File.ReadAllBytes(path)));
         ContentManager.Add(file);
     }
+    bool settings = args.Length > 3 && args[3] == "settings";
     bool ponder = args.Length > 3 && args[3] == "ponder";
 #if WORKSHOP_PONDER
     if (ponder) PonderPreview.LoadAssets(root);
@@ -58,7 +59,7 @@ void Verify() {
     using (var lang = File.OpenRead(Path.Combine(industrial, "Lang/zh-CN.json"))) LanguageControl.loadJson(lang);
     Read("Assets/Lang/zh-CN.json", stream => LanguageControl.loadJson(stream));
     Read("Assets/Lang/en-US.json", stream => LanguageControl.LoadEnglishJson(stream));
-    if (ponder) FontManager.Initialize();
+    if (ponder || settings) FontManager.Initialize();
     LightingManager.Initialize();
     TextureAtlasManager.Initialize();
     BlocksTexturesManager.Initialize();
@@ -104,7 +105,7 @@ void Verify() {
     SolarPanelTextureManager.Init(); LEDScreenTextureManager.Init(); WireDrawingManager.Init();
     ItemsBlockManager.Init(); NormalBlockManager.Init(); DevicesBlockManager.Init(); DamageableItemManager.Init();
     typeof(IndustrialModLoader).GetMethod("InitializeBlockTextures", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
-    if (!ponder) References();
+    if (!ponder && !settings) References();
     FluidsManager.Init();
     XElement xml = null!;
     Read("OpenWorkshop.ier", stream => xml = XElement.Load(stream));
@@ -128,6 +129,10 @@ void Verify() {
         return;
     }
 #endif
+    if (settings) {
+        SettingsPreview.Run(root, mod, languages, industrial, output, steel);
+        return;
+    }
     if (args.Length > 3 && args[3] == "transmission") TransmissionPreview.Run(output,steel);
     else if (args.Length > 3 && args[3] == "factory") FactoryPreview.Run(output,steel,args.Contains("stills"));
     else if (args.Length > 3 && args[3] == "control") FactoryPreview.InterlockDemo(output,steel,args.Contains("stills"));

@@ -1,0 +1,6 @@
+<CanvasWidget xmlns="runtime-namespace:Game">
+  <StackPanelWidget Name="Line" Direction="Vertical" VerticalAlignment="Center" HorizontalAlignment="Near">
+    <LabelWidget DropShadow="false" Name="Role" Color="37,55,47" Ellipsis="true" MaxLines="1"/>
+    <LabelWidget DropShadow="false" Name="Description" FontScale="0.86" Color="75,89,78" Ellipsis="true" MaxLines="1"/>
+  </StackPanelWidget>
+</CanvasWidget>
