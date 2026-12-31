@@ -6,6 +6,7 @@ using static OpenWorkshop.WorkshopBlock;
 namespace OpenWorkshop;
 
 public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUpdateable, IDrawable {
+    internal const string InteractionSound = "Audio/UI/ButtonClick";
     readonly Dictionary<Point3, Station> m_sleeping = [];
     WorkshopLine m_line = null!;
     WorkshopRenderer m_renderer = null!;
@@ -129,13 +130,13 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             string text=Label("Platform"+report);
             if (report==PlatformCommand.Ready) text=string.Format(text,count,mass,StructureAssembly.MaxMass);
             player.ComponentGui.DisplaySmallMessage(text,Color.White,false,false);
-            AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            AudioManager.PlaySound(InteractionSound,1,0,0);
             return true;
         }
         if (controls.Held==0 && station.Kind==Part.Helm && m_platforms!=null) {
             var status=m_platforms.Launch(station,player.PlayerData.PlayerIndex,out _,player);
             player.ComponentGui.DisplaySmallMessage(Label("Platform"+status),Color.White,false,false);
-            AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            AudioManager.PlaySound(InteractionSound,1,0,0);
             return true;
         }
         Interaction intent = controls.Intent(ray.CellFace.Face);
@@ -149,7 +150,7 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             if (command==PlatformCommand.Range) message += $" {station.Range} {Label("PlatformUnits")}";
             if (command==PlatformCommand.Angle) message += $" {90*station.Range}°";
             player.ComponentGui.DisplaySmallMessage(message,Color.White,false,false);
-            AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            AudioManager.PlaySound(InteractionSound,1,0,0);
             return true;
         }
         if (!station.Kind.HasPanel()) {
@@ -168,7 +169,7 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             station.Kind is Part.Timer or Part.Crank) {
             station.Quarter = (station.Quarter + 1) & 3;
             player.ComponentGui.DisplaySmallMessage($"{Label("Phase")} {90 * station.Quarter}°", Color.White, false, false);
-            AudioManager.PlaySound("Audio/ButtonClick", 1, 0, 0);
+            AudioManager.PlaySound(InteractionSound, 1, 0, 0);
             return true;
         }
         if (intent == Interaction.Panel) {

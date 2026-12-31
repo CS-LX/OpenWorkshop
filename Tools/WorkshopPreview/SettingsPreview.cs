@@ -16,9 +16,10 @@ internal static class SettingsPreview {
         int layouts = 0, legends = 0, drags = 0;
         HashSet<string> overflow = [];
         try {
-            _ = ContentManager.Get<Engine.Audio.SoundBuffer>("Audio/UI/ButtonClick");
+            var click = ContentManager.Get<Engine.Audio.SoundBuffer>(SubsystemWorkshopBlockBehavior.InteractionSound);
+            Check(click.SamplesCount > 0, "Workshop interaction sound is empty.");
             _ = ContentManager.Get<Engine.Audio.SoundBuffer>("Audio/UI/ItemMoved");
-            Console.WriteLine("PASS host ButtonClick and ItemMoved sound buffers.");
+            Console.WriteLine("PASS workshop interaction and ItemMoved sound buffers.");
             int driver = ItemsBlockManager.GetItemID("Screwdriver");
             int reverse = ItemsBlockManager.GetItemID("Screwdriver_Reverse");
             Check(WorkshopControls.IsScrewdriver(driver) && WorkshopControls.IsScrewdriver(reverse), "Missing industrial tools.");
