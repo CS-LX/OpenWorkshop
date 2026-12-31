@@ -497,7 +497,7 @@ internal static class SettingsPreview {
             if (overflow.Count > 0) throw new InvalidOperationException("Clipped labels:\n" + string.Join("\n", overflow));
             Console.WriteLine($"PASS {drags} native inventory drags including HUD quickbar, split stacks, sample replacement, paging and moving stock.");
             Console.WriteLine($"PASS {legends} icon and text hit checks, host click sound bindings and stable start/stop coordinates.");
-            Console.WriteLine($"PASS {layouts} settings layouts, 17 parts, two languages, 48-unit touch targets, player-local hit tests, stock race, both screwdriver modes, native ToggleInventory, Back and dismissal.");
+            Console.WriteLine($"PASS {layouts} settings layouts, {Enum.GetValues<Part>().Length} parts, two languages, 48-unit touch targets, player-local hit tests, stock race, both screwdriver modes, native ToggleInventory, Back and dismissal.");
         } finally { ScreensManager.RootWidget = previous; }
     }
 

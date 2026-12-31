@@ -7,6 +7,7 @@ internal sealed class Interlocks {
     // Longer than a normal inventory polling interval (12 steps). A passing piece never winds the delay.
     public const int Delay = 21;
     readonly List<List<Station>> m_runs = [];
+    readonly Dictionary<Station, List<Station>> m_cams = [];
     readonly Dictionary<Station, List<Station>> m_targets = [];
     readonly Dictionary<Station, List<Station>> m_probes = [];
 
@@ -31,6 +32,13 @@ internal sealed class Interlocks {
 
     public void Connect(WorkshopLine line) {
         m_runs.Clear();
+        m_cams.Clear();
+        foreach (var cam in line.Stations) {
+            if (cam.Kind != Part.Timer || line.At(cam.Forward) is not { } end ||
+                !end.Kind.IsControl() || !Port(end,Layout.Opposite(cam.Face))) continue;
+            if (!m_cams.TryGetValue(end,out var cams)) m_cams[end] = cams = [];
+            cams.Add(cam);
+        }
         m_targets.Clear();
         m_probes.Clear();
         var visited = new HashSet<Point3>();
@@ -51,6 +59,8 @@ internal sealed class Interlocks {
                     attachments.Add(s);
                 }
                 s.CablePorts = 0;
+                if (m_cams.TryGetValue(s,out var cams))
+                    foreach (var cam in cams) s.CablePorts |= 1 << Layout.Opposite(cam.Face);
                 for (int port = 0; port < 6; port++) {
                     if (!Port(s,port) || line.At(s.Position + Layout.Steps[port]) is not { } next ||
                         !next.Kind.IsControl() || !Port(next, Layout.Opposite(port))) continue;
@@ -84,11 +94,19 @@ internal sealed class Interlocks {
     public bool Advance() {
         foreach (var run in m_runs) {
             bool tension = false;
-            foreach (Station s in run)
-                if (s.Kind == Part.Probe) tension |= Sense(s);
+            float step = 10f * WorkshopLine.Step;
             foreach (Station s in run) {
-                // Finite lever travel. Short pulses can reach the latch in three fixed steps.
-                const float step = 10f * WorkshopLine.Step;
+                if (s.Kind == Part.Probe) tension |= Sense(s);
+                if (!m_cams.TryGetValue(s, out var cams)) continue;
+                foreach (var cam in cams) {
+                    if (!cam.Pulse) continue;
+                    tension = true;
+                    // At 360 rpm the lobe may be sampled only twice per turn.
+                    // Follow the cam fast enough to reach the half-travel latch.
+                    step = Math.Max(step, 3f * cam.Speed * WorkshopLine.Step);
+                }
+            }
+            foreach (Station s in run) {
                 s.Pull = Math.Clamp(s.Pull + (tension ? step : -step), 0, 1);
                 // Tension stops the next intake immediately. The blade follows only once
                 // the outgoing stock has cleared it, even if that piece is blocked.

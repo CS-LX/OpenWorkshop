@@ -9,6 +9,7 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
     readonly Dictionary<Point3, Station> m_sleeping = [];
     WorkshopLine m_line = null!;
     WorkshopRenderer m_renderer = null!;
+    PlatformTransport? m_platforms;
     SubsystemPickables m_pickables = null!;
     SubsystemGameInfo m_info = null!;
     public UpdateOrder UpdateOrder => UpdateOrder.Default;
@@ -20,13 +21,28 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         m_info = Project.FindSubsystem<SubsystemGameInfo>(true);
         m_line = new WorkshopLine(new WorkshopWorld(Project));
         m_renderer = new WorkshopRenderer(SubsystemTerrain);
+        if (Project.FindSubsystem<SubsystemMovingBlocks>(false) is { } sets) {
+            var terrain = SubsystemTerrain.Terrain;
+            m_platforms = new PlatformTransport(m_line,sets,
+                p => terrain.IsCellValid(p) && terrain.GetChunkAtCell(p.X,p.Z) is { State: > TerrainChunkState.InvalidContents4 }
+                    ? terrain.GetCellValue(p) : null,
+                (p,value) => SubsystemTerrain.ChangeCell(p.X,p.Y,p.Z,value),
+                (p,value) => m_pickables.AddPickable(Make(Kind(value)),1,new Vector3(p)+new Vector3(.5f),Vector3.Zero,null));
+        }
         foreach (Station station in WorkshopState.Read(data)) m_sleeping[station.Position] = station;
     }
     public override void Save(ValuesDictionary data) {
         base.Save(data);
         WorkshopState.Write(data, m_line.Stations.Concat(m_sleeping.Values));
     }
-    public void Update(float dt) => m_line.Advance(dt);
+    public override void Dispose() {
+        m_platforms?.Dispose();
+        base.Dispose();
+    }
+    public void Update(float dt) {
+        m_line.Advance(dt);
+        m_platforms?.Update();
+    }
     public void Draw(Camera camera, int order) => m_renderer.Draw(camera, m_line);
 
     public override void OnBlockGenerated(int value, int x, int y, int z, bool isLoaded) => Attach(value, new(x, y, z), isLoaded);
@@ -38,7 +54,10 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         var frame = Frame(value);
         if (m_line.At(p) is { } current) {
             if (current.Kind == kind) {
-                if (current.Frame != frame) m_line.Rotate(current,frame.Front,frame.Up);
+                if (current.Frame != frame) {
+                    m_platforms?.Detach(current);
+                    m_line.Rotate(current,frame.Front,frame.Up);
+                }
                 return;
             }
             Eject(m_line.Remove(p));
@@ -71,6 +90,7 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
     }
 
     void Eject(Station? s) {
+        if (s != null) m_platforms?.Detach(s);
         if (s is not { Busy: true }) return;
         m_pickables.AddPickable(s.Value, s.Count, s.WorkPosition + .2f * Vector3.UnitY, Vector3.UnitY, null);
         s.Clear();
@@ -95,6 +115,22 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         });
         Interaction intent = controls.Intent(ray.CellFace.Face);
         if (intent == Interaction.PassThrough) return false;
+        if (intent == Interaction.Panel && controls.Held == 0 && station.Kind.IsPlatformDrive() &&
+            m_platforms != null && (ray.CellFace.Face == 4 || ray.CellFace.Face == Layout.Opposite(station.Face))) {
+            string command=m_platforms.Command(station,ray.CellFace.Face != 4);
+            string message=Label("Platform"+command);
+            if (command=="Range") message += $" {station.Range} {Label("PlatformUnits")}";
+            player.ComponentGui.DisplaySmallMessage(message,Color.White,false,false);
+            AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            return true;
+        }
+        if (intent == Interaction.Panel && controls.Held == 0 && ray.CellFace.Face == 4 &&
+            station.Kind is Part.Timer or Part.Crank) {
+            station.Quarter = (station.Quarter + 1) & 3;
+            player.ComponentGui.DisplaySmallMessage($"{Label("Phase")} {90 * station.Quarter}°", Color.White, false, false);
+            AudioManager.PlaySound("Audio/ButtonClick", 1, 0, 0);
+            return true;
+        }
         if (intent == Interaction.Panel) {
             player.ComponentGui.ModalPanelWidget = new WorkshopPanelWidget(controls, player.ComponentGui);
             return true;

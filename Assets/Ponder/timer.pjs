@@ -1,0 +1,12 @@
+bench("timer", 6, 7, 10, 9, 4.9, 24, [[7, 7, "driveZ"], [7, 8, "pTimer"],
+    [9, 8, "stopX"], [10, 8, "webZ"], [10, 7, "driveZ"]]);
+cue("link", 7, 8, () => {
+    wait(14); seat(8, 8, "wire"); arrow(7, 8, 9, 8, fit, 2);
+});
+cue("pull", 9, 8, () => {
+    wait(12); tandem(7, 7, 10, 7, 2); wait(38); tandem(7, 7, 10, 7, 6);
+}, watch);
+cue("offset", 7, 8, () => {
+    wait(14); put(7, 8, "pTimer90"); wait(44); tandem(7, 7, 10, 7, 8);
+}, clear);
+done(9, 8);

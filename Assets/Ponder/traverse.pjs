@@ -1,0 +1,11 @@
+railBench("traverse", false);
+cue("build", 8, 8, () => {
+    wait(12); buildDeck(1);
+});
+cue("out", 7, 8, () => {
+    wait(14); runDeck(false, false);
+}, watch);
+cue("home", 7, 8, () => {
+    wait(17); runDeck(false, true);
+}, clear);
+done(8, 8);

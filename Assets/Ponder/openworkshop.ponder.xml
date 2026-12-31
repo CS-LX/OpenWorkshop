@@ -19,6 +19,17 @@
     <Block Id="cable" CraftingId="owcable" />
     <Block Id="pushrod" CraftingId="owpushrod" />
     <Block Id="fork" CraftingId="owfork" />
+    <Block Id="timer" CraftingId="owtimer" />
+    <Block Id="crank" CraftingId="owcrank" />
+    <Block Id="strokerod" CraftingId="owstrokerod" />
+    <Block Id="elevator" CraftingId="owelevator" />
+    <Block Id="chute" CraftingId="owchute" />
+    <Block Id="fixture" CraftingId="owfixture" />
+    <Block Id="stamphead" CraftingId="owstamphead" />
+    <Block Id="crushhead" CraftingId="owcrushhead" />
+    <Block Id="hoist" CraftingId="owhoist" />
+    <Block Id="traverse" CraftingId="owtraverse" />
+    <Block Id="platform" CraftingId="owplatform" />
     <!-- In the isolated mesh only: 1024 * (1 + pose), plus the normal orientation. -->
     <Block Id="webWaiting" CraftingId="owbelt" DataOffset="2049" />
     <Block Id="rollerWest" CraftingId="owroller" DataOffset="1027" />
@@ -109,6 +120,42 @@
     <Block Id="motor5" CraftingId="owrod" DataOffset="7169" />
     <Block Id="motor6" CraftingId="owrod" DataOffset="8193" />
     <Block Id="motor7" CraftingId="owrod" DataOffset="9217" />
+    <!-- Motion samples advance the tray and telescoping rails in quarter blocks. -->
+    <Block Id="pTimer" CraftingId="owtimer" DataOffset="1025" />
+    <Block Id="pCrank" CraftingId="owcrank" DataOffset="1025" />
+    <Block Id="pStrokeRod" CraftingId="owstrokerod" DataOffset="1025" />
+    <Block Id="pElevator" CraftingId="owelevator" DataOffset="1025" />
+    <Block Id="pChute" CraftingId="owchute" DataOffset="1025" />
+    <Block Id="pFixture" CraftingId="owfixture" DataOffset="1024" />
+    <Block Id="pStampHead" CraftingId="owstamphead" DataOffset="1025" />
+    <Block Id="pCrushHead" CraftingId="owcrushhead" DataOffset="1025" />
+    <Block Id="pHoist" CraftingId="owhoist" DataOffset="1025" />
+    <Block Id="pTraverse" CraftingId="owtraverse" DataOffset="1025" />
+    <Block Id="pPlatform" CraftingId="owplatform" DataOffset="1025" />
+    <Block Id="pTimer90" CraftingId="owtimer" DataOffset="2049" />
+    <Block Id="pCrank90" CraftingId="owcrank" DataOffset="2049" />
+    <Block Id="pGrip" CraftingId="owfixture" DataOffset="2048" />
+    <Block Id="pCrossed" CraftingId="owstrokerod" DataOffset="1024" />
+    <Block Id="lift1" CraftingId="owelevator" DataOffset="2049" />
+    <Block Id="lift2" CraftingId="owelevator" DataOffset="3073" />
+    <Block Id="lift3" CraftingId="owelevator" DataOffset="4097" />
+    <Block Id="lift4" CraftingId="owelevator" DataOffset="5121" />
+    <Block Id="jack1" CraftingId="owhoist" DataOffset="2049" />
+    <Block Id="jack2" CraftingId="owhoist" DataOffset="3073" />
+    <Block Id="jack3" CraftingId="owhoist" DataOffset="4097" />
+    <Block Id="jack4" CraftingId="owhoist" DataOffset="5121" />
+    <Block Id="jack5" CraftingId="owhoist" DataOffset="6145" />
+    <Block Id="jack6" CraftingId="owhoist" DataOffset="7169" />
+    <Block Id="jack7" CraftingId="owhoist" DataOffset="8193" />
+    <Block Id="jack8" CraftingId="owhoist" DataOffset="9217" />
+    <Block Id="rack1" CraftingId="owtraverse" DataOffset="2049" />
+    <Block Id="rack2" CraftingId="owtraverse" DataOffset="3073" />
+    <Block Id="rack3" CraftingId="owtraverse" DataOffset="4097" />
+    <Block Id="rack4" CraftingId="owtraverse" DataOffset="5121" />
+    <Block Id="rack5" CraftingId="owtraverse" DataOffset="6145" />
+    <Block Id="rack6" CraftingId="owtraverse" DataOffset="7169" />
+    <Block Id="rack7" CraftingId="owtraverse" DataOffset="8193" />
+    <Block Id="rack8" CraftingId="owtraverse" DataOffset="9217" />
   </Palette>
   <Tag Id="workshop" Text="tag.workshop" />
 
@@ -153,4 +200,34 @@
       Tags="workshop" Subjects="pushrod" Series="control" Order="440" />
   <Tutorial Id="fork" Text="chapter.fork" Script="fork.pjs" Includes="workshop.common.pjs"
       Tags="workshop" Subjects="fork" Series="control" Order="450" />
+
+  <Series Id="stroke" Text="series.stroke" Order="140" />
+  <Tutorial Id="timer" Text="chapter.timer" Script="timer.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="timer" Series="stroke" Order="510" />
+  <Tutorial Id="crank" Text="chapter.crank" Script="crank.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="crank" Series="stroke" Order="520" />
+  <Tutorial Id="strokerod" Text="chapter.strokerod" Script="strokerod.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="strokerod" Series="stroke" Order="530" />
+
+  <Series Id="height" Text="series.height" Order="150" />
+  <Tutorial Id="elevator" Text="chapter.elevator" Script="elevator.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="elevator" Series="height" Order="610" />
+  <Tutorial Id="chute" Text="chapter.chute" Script="chute.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="chute" Series="height" Order="620" />
+
+  <Series Id="tools" Text="series.tools" Order="160" />
+  <Tutorial Id="fixture" Text="chapter.fixture" Script="fixture.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="fixture" Series="tools" Order="710" />
+  <Tutorial Id="stamphead" Text="chapter.stamphead" Script="stamphead.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="stamphead" Series="tools" Order="720" />
+  <Tutorial Id="crushhead" Text="chapter.crushhead" Script="crushhead.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="crushhead" Series="tools" Order="730" />
+
+  <Series Id="platforms" Text="series.platforms" Order="170" />
+  <Tutorial Id="hoist" Text="chapter.hoist" Script="hoist.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="hoist" Series="platforms" Order="810" />
+  <Tutorial Id="traverse" Text="chapter.traverse" Script="traverse.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="traverse" Series="platforms" Order="820" />
+  <Tutorial Id="platform" Text="chapter.platform" Script="platform.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="platform" Series="platforms" Order="830" />
 </PonderPack>

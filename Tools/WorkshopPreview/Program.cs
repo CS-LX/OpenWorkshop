@@ -101,7 +101,7 @@ void Verify() {
         ModsManager.CombineDataBase(database, template, "RealmEX");
     }
     DatabaseManager.LoadDataBaseFromXml(database);
-    Console.WriteLine("PASS packaged model, textures, CSV, database and 17 block variants");
+    Console.WriteLine($"PASS packaged model, textures, CSV, database and {Enum.GetValues<Part>().Length} block variants");
     SolarPanelTextureManager.Init(); LEDScreenTextureManager.Init(); WireDrawingManager.Init();
     ItemsBlockManager.Init(); NormalBlockManager.Init(); DevicesBlockManager.Init(); DamageableItemManager.Init();
     typeof(IndustrialModLoader).GetMethod("InitializeBlockTextures", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
@@ -122,7 +122,7 @@ void Verify() {
     if (WorkshopWorld.Lookup(Part.Platen, steel) != new FormingJob(ItemsBlockManager.GetItemID(plate), 1, 2) ||
         WorkshopWorld.Lookup(Part.Breaker, ore) != new FormingJob(ItemsBlockManager.GetItemID(powder), 2, 3))
         throw new Exception("IE2 production match failed.");
-    Console.WriteLine("PASS 17 crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
+    Console.WriteLine($"PASS {Enum.GetValues<Part>().Length} crafting recipes, SteelIngot -> SteelPlate, iron ore -> 2 IronOrePowder");
 #if WORKSHOP_PONDER
     if (ponder) {
         PonderPreview.Run(mod, block, languages, industrial, output);
@@ -172,7 +172,7 @@ void References() {
         RenderTarget2D.Save(target, Path.Combine(output,$"ref-{i:00}.png"), ImageFileFormat.Png, true);
     }
     Display.RenderTarget = null;
-    Console.WriteLine("PASS rendered 8 Survivalcraft, 12 IE2 and 17 workshop references");
+    Console.WriteLine($"PASS rendered 8 Survivalcraft, 12 IE2 and {Enum.GetValues<Part>().Length} workshop references");
 }
 
 // Inspect the packaged vertices after the same pose and UV operations used by the game.

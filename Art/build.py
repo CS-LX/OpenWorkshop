@@ -143,5 +143,6 @@ def fastener(at,axis='Y'):
 
 src('components.py')
 src('controls.py')
+src('extensions.py')
 src('surfaces.py')
 src('export.py')

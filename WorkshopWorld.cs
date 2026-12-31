@@ -18,6 +18,11 @@ internal sealed class WorkshopWorld(Project project) : ILineWorld {
     readonly SubsystemTerrain m_terrain = project.FindSubsystem<SubsystemTerrain>(true);
     readonly SubsystemParticles m_particles = project.FindSubsystem<SubsystemParticles>(true);
 
+    public bool IsClear(Point3 cell) =>
+        m_terrain.Terrain.GetChunkAtCell(cell.X,cell.Z) is { State: > TerrainChunkState.InvalidContents4 } &&
+        m_terrain.Terrain.IsCellValid(cell.X,cell.Y,cell.Z) &&
+        m_terrain.Terrain.GetCellContents(cell.X,cell.Y,cell.Z) == 0;
+
     public bool HasMechanicalPower(Point3 position, int port) => m_ports.Input(position, port);
     public void SetOutlet(Station s, bool connected) => m_ports.SetOutlet(s, connected);
 
@@ -70,7 +75,7 @@ internal sealed class WorkshopWorld(Project project) : ILineWorld {
 
     public void Contact(Station bed, bool finished) {
         m_sounds.PlayImpactSound(WorkshopBlock.Make(bed.Kind), bed.WorkPosition, finished ? .85f : .45f);
-        if (bed.Kind == Part.Breaker) {
+        if (bed.Die == Part.Breaker) {
             Block material = BlocksManager.Blocks[Terrain.ExtractContents(bed.Value)];
             var fragments = material.CreateDebrisParticleSystem(m_terrain, bed.WorkPosition, bed.Value, .18f);
             if (fragments != null) m_particles.AddParticleSystem(fragments);

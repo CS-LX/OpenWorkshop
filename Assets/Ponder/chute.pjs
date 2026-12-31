@@ -1,0 +1,11 @@
+liftBench("chute");
+cue("slope", 8, 8, () => {
+    scene.rotateCamera(-10, 46); liftPiece(); put(9, 8, 0);
+}, fit, 126, 2);
+cue("fall", 8, 8, () => {
+    wait(12); slidePiece(); arrow(8, 8, 9, 8, watch, 1.84);
+}, watch, 126, 2);
+cue("receive", 9, 8, () => {
+    wait(18); seat(9, 8, "chest"); travel(.5, 0, 15); wait(15); collect();
+}, clear);
+done(9, 8);

@@ -7,15 +7,15 @@ source=root/'bin'/'Preview'
 fonts=Path(os.environ['WINDIR'])/'Fonts'
 def font(px,bold=False): return ImageFont.truetype(str(fonts/('msyhbd.ttc' if bold else 'msyh.ttc')),px)
 bg=(31,35,39); card=(42,47,51); white=(235,237,234); muted=(188,198,201); accent=(125,195,164)
-out=Image.new('RGB',(1176,2103),bg)
+out=Image.new('RGB',(1546,2402),bg)
 d=ImageDraw.Draw(out)
 d.text((37,25),'工业时代  /  反黑盒',font=font(26,True),fill=accent)
-d.text((37,66),'十七种部件，从传动到联锁',font=font(40,True),fill=white)
-d.text((1135,102),'工位搭建手册    01',font=font(20),fill=muted,anchor='rs')
+d.text((37,66),'28 种部件，从手摇送料到拼装平台',font=font(40,True),fill=white)
+d.text((1508,102),'工位搭建手册    01',font=font(20),fill=muted,anchor='rs')
 data=[
-    (20,'手摇驱动座','点击蓄力，潜行换挡'),
+    (20,'手摇驱动座','打开面板上弦、换挡'),
     (29,'冷拉钢传动杆','沿轴线接长，可竖向传动'),
-    (21,'万向联轴座','潜行换挡，六向箱可分动'),
+    (21,'万向联轴座','面板换挡，六向箱可分动'),
     (30,'铸钢飞轮座','储存转动能量，缓冲冲压'),
     (31,'机械输出法兰','引擎动力送回工业时代 2'),
     (23,'偏心冲头','顶盖箭头对准相邻台面'),
@@ -29,22 +29,49 @@ data=[
     (33,'机械推拉索','转弯、分支和跨层布线'),
     (36,'刚性控制连杆','两端推拉，隔开并行线路'),
     (34,'离合拨叉','分离轴爪，松开恢复原挡'),
-    (35,'升降挡停器','让工件停下，带面继续走')]
+    (35,'升降挡停器','让工件停下，带面继续走'),
+    (37,'可调盘形凸轮','每圈拉索一次，点顶面调相位'),
+    (38,'曲柄滑块座','侧面接轴，向前往复推送'),
+    (39,'往复传力杆','沿行程接长，箭头保持同向'),
+    (40,'链式提升机','上方留空，向前升高一格'),
+    (41,'重力滑槽','下方留空，向前降低一格'),
+    (42,'对中夹具台','侧装工作头，沿箭头进出料'),
+    (43,'平面压板头','两击压板，背面接曲柄'),
+    (44,'齿形破碎头','三击碎矿，夹具逐件出料'),
+    (45,'立式升降座','顶面升降，原位点背面调行程'),
+    (46,'水平推移座','沿箭头平移，点顶面换向'),
+    (47,'拼装台板','铺成矩形，长宽各一至三格')]
 for j,(idx,name,description) in enumerate(data):
-    x,y=36+(j%3)*372,146+(j//3)*321
+    x,y=36+(j%4)*372,146+(j//4)*321
     d.rectangle((x,y,x+358,y+307),fill=card)
-    folder=source/'Control'
+    folder=source/'Motion'
     im=Image.open(folder/f'ref-{idx:02d}.png').convert('RGB')
-    out.paste(im.crop((0,16,256,231)),(x+51,y+1))
+    im.thumbnail((212,212),Image.Resampling.LANCZOS)
+    out.paste(im,(x+73,y+1))
     d.text((x+14,y+11),str(j+1).zfill(2),font=font(16,True),fill=accent)
     d.text((x+179,y+211),name,font=font(26,True),fill=white,anchor='mt')
     d.text((x+179,y+257),description,font=font(20),fill=muted,anchor='mt')
-x,y=36+2*372,146+5*321
-d.rectangle((x,y,x+358,y+307),fill=card)
-d.text((x+22,y+32),'第一条联锁',font=font(25,True),fill=accent)
-for i,line in enumerate(['把探杆贴在出料带侧面。','背后连接挡停器或拨叉。','潜行空手点探杆切换积料','模式。清空出口，看它复位。']):
-    d.text((x+22,y+95+41*i),line,font=font(20),fill=white)
 out.save(root/'Art'/'Parts.png',optimize=True)
+# All six panels are host renders from the same packaged mesh set.
+scenes=[
+    ('Stroke-08','曲柄横推','凸轮拉索，往复杆带动推板'),
+    ('Lift-12','跨层回料','托盘升一格，工件顺滑槽下行'),
+    ('StampHead-10','平面压板头','夹爪对中，钢锭两击成板'),
+    ('CrushHead-07','齿形破碎头','换头保留夹具，三击碎矿'),
+    ('Hoist-travel-22','立式升降座','六块台板一起升降'),
+    ('Traverse-travel-22','水平推移座','同一组台板沿箭头平移')]
+board=Image.new('RGB',(1152,1404),bg)
+d=ImageDraw.Draw(board)
+for i,(key,title,caption) in enumerate(scenes):
+    x=16+(i%2)*568
+    y=16+(i//2)*462
+    im=Image.open(source/'Motion'/(key+'.png')).convert('RGB')
+    d.rectangle((x,y,x+551,y+445),fill=im.getpixel((0,0)))
+    board.paste(im.resize((552,355),Image.Resampling.LANCZOS),(x,y))
+    d.text((x+20,y+357),f'{i+1:02d}',font=font(23,True),fill=accent)
+    d.text((x+66,y+350),title,font=font(31,True),fill=white)
+    d.text((x+66,y+396),caption,font=font(23),fill=muted)
+board.save(root/'Art'/'Expansion.png',optimize=True)
 if '--parts-only' in sys.argv: sys.exit(0)
 
 # Same cameras and host lighting on both modes. Keep the underside visible.
@@ -54,7 +81,7 @@ if (fixture/'all-ports.png').exists():
     d=ImageDraw.Draw(board)
     d.text((29,19),'工业时代  /  反黑盒',font=font(23,True),fill=accent)
     d.text((28,53),'万向联轴座的两种接法',font=font(38,True),fill=white)
-    d.text((1053,90),'潜行空手点击换挡',font=font(21),fill=muted,anchor='rs')
+    d.text((1053,90),'打开面板选择挡位',font=font(21),fill=muted,anchor='rs')
     views=[('direct','直通','双轴承沿轴线传动'),
            ('six','六向分动','蓝色端盖标出空接口'),
            ('under','从底面看','两条底脚之间也能接杆'),

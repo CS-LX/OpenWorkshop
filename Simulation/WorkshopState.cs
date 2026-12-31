@@ -9,13 +9,19 @@ internal static class WorkshopState {
         ValuesDictionary records = new();
         int count = 0;
         foreach (Station s in stations) {
-            if (s.Kind != Part.Shaft && !s.Reversed && s.Pull == 0 && s.Dwell == 0 && s.Feeler == 0 && !s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
+            if (!s.Kind.IsPlatformDrive() && s.Quarter == 0 && s.Lift == 0 && s.Kind != Part.Shaft && !s.Reversed && s.Pull == 0 && s.Dwell == 0 && s.Feeler == 0 && !s.Busy && s.Sample == 0 && !s.Mirrored && !s.Alternate && !s.Disengaged &&
                 s.Ratio == Ratio.Direct && s.Winding == 0 && s.Speed == 0 && s.Turns == 0) continue;
             ValuesDictionary data = new();
             data.SetValue("Point", s.Position);
             data.SetValue("Type", (int)s.Kind);
             data.SetValue("Face", s.Face);
             if (s.Kind.HasBase() && s.Frame.Up != 4) data.SetValue("MountNormal", s.Frame.Up);
+            if (s.Kind.IsPlatformDrive()) {
+                data.SetValue("Dock",s.Dock);
+                data.SetValue("Range",s.Range);
+            }
+            if (s.Lift != 0) data.SetValue("Lift", s.Lift);
+            if (s.Quarter != 0) data.SetValue("Quarter", s.Quarter);
             data.SetValue("Turns", s.Turns);
             data.SetValue("Speed", s.Speed);
             if (s.Kind == Part.Shaft) {
@@ -46,6 +52,7 @@ internal static class WorkshopState {
             if (s.Busy) {
                 data.SetValue("Item", s.Value);
                 data.SetValue("Count", s.Count);
+                if (s.Kind == Part.Fixture) data.SetValue("Toothed",s.Die == Part.Breaker);
                 data.SetValue("Strikes", s.Hits);
                 data.SetValue("In", s.Entry);
                 data.SetValue("Out", s.Exit);
@@ -64,6 +71,7 @@ internal static class WorkshopState {
             if (!Enum.IsDefined((Part)type)) continue;
             var s = new Station(data.GetValue<Point3>("Point"), (Part)type, data.GetValue("Face", 0),
                 data.GetValue("MountNormal", 4)) {
+                Quarter = data.GetValue("Quarter", 0) & 3,
                 Turns = data.GetValue("Turns", 0f),
                 Speed = Math.Clamp(data.GetValue("Speed", 0f), 0, DriveTrain.MaxSpeed),
                 Coupling = (Part)type == Part.Shaft
@@ -86,10 +94,17 @@ internal static class WorkshopState {
             };
             if (s.TryLoad(data.GetValue("Item", 0), data.GetValue("In", 0))) {
                 s.Count = Math.Max(1, data.GetValue("Count", 1));
+                if (s.Kind == Part.Fixture && data.GetValue("Toothed",false)) s.Die = Part.Breaker;
                 s.Hits = Math.Max(0, data.GetValue("Strikes", 0));
                 s.Exit = data.GetValue("Out", s.Face) & 3;
                 s.Travel = Math.Clamp(data.GetValue("Travel", 0f), -0.5f, 0.5f);
                 s.Released = data.GetValue("Released", false);
+            if (s.Kind.IsPlatformDrive()) {
+                s.Range = Math.Clamp(data.GetValue("Range",2),1,4);
+                s.Dock = Math.Clamp(data.GetValue("Dock",0),0,s.Range);
+                s.Displacement = s.Dock;
+            }
+            if (s.Kind == Part.Elevator) s.Lift = Math.Clamp(data.GetValue("Lift", 0f),0,1);
             }
             yield return s;
         }

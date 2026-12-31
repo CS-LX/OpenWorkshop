@@ -81,3 +81,56 @@ function trip() {
 function release() {
     collect(); put(6, 8, "webZ"); put(7, 8, "sense");
 }
+
+// A single indexed turn drives the linkage. Merge the jaws and head before sampling.
+function toolBench(id, head) {
+    bench(id, 6, 7, 10, 9, 4.5, 25, [[7, 7, "driveZ"], [7, 8, "pCrank"],
+        [8, 8, head], [9, 8, "pFixture"]]);
+}
+function toolCycle(input, output) {
+    put(9, 8, "pGrip"); stock(input, 9, 8);
+    wait(18); spin(7, 7, 4, 6); collect(); wait(6); spin(7, 7, 2, 6);
+    stock(output, 9, 8); spin(7, 7, 2, 6);
+}
+function discharge() {
+    put(9, 9, "chest");
+    put(9, 8, "pFixture"); send(7, 7, 0, 1, 8); collect();
+}
+function liftBench(id) {
+    bench(id, 6, 7, 10, 9, 4.8, 23, [[7, 7, "driveZ"], [7, 8, "pElevator"],
+        [8, 8, "pChute", 2], [9, 8, "chest"]]);
+    scene.camera(point(8, 8, 1.55), 4.5, 46);
+}
+function liftPiece() {
+    stock("steel", 7, 8); wait(12);
+    for (let i = 1; i <= 4; i++) {
+        spin(7, 7, 2); put(7, 8, "lift" + i);
+        scene.moveItem("piece", [0, .25, 0], 1);
+    }
+}
+function slidePiece() {
+    travel(.5, 0, 16); spin(7, 7, 4);
+    scene.moveItem("piece", [1, -1, 0], 32);
+    for (let i = 3; i >= 0; i--) {
+        spin(7, 7, 2); put(7, 8, i ? "lift" + i : "pElevator");
+    }
+}
+function railBench(id, vertical) {
+    bench(id, 6, 6, 11, 10, 6, 25, [[7, 7, "driveZ"], [7, 8, vertical ? "pHoist" : "pTraverse"]]);
+    if (vertical) scene.camera(point(8, 8, 1.9), 5.4, 26);
+}
+function buildDeck(depth) {
+    for (let x = 8; x < 8 + depth; x++)
+        for (let z = 7; z <= 9; z++) seat(x, z, "pPlatform");
+    scene.section("raft", at(8, 7), at(7 + depth, 9));
+    scene.show("raft", [0, 0, 0], 1);
+}
+function runDeck(vertical, home) {
+    const step = home ? -.25 : .25;
+    for (let i = 1; i <= 8; i++) {
+        spin(7, 7, 2);
+        const n = home ? 8 - i : i;
+        put(7, 8, n ? (vertical ? "jack" : "rack") + n : (vertical ? "pHoist" : "pTraverse"));
+        scene.move("raft", vertical ? [0, step, 0] : [step, 0, 0], 1);
+    }
+}

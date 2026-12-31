@@ -1,0 +1,9 @@
+liftBench("elevator");
+cue("space", 7, 8, () => {
+    wait(20); arrow(7, 7, 7, 8); scene.rotateCamera(-15, 42);
+});
+cue("raise", 7, 8, () => { liftPiece(); }, watch);
+cue("return", 7, 8, () => {
+    wait(12); slidePiece(); travel(.5, 0, 12); wait(12); collect();
+}, clear);
+done(7, 8);

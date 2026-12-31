@@ -111,7 +111,7 @@ internal static class PonderPreview {
                 VerifyAssembly(focus, i, view.Realm.Project.FindSubsystem<SubsystemTerrain>(true).Terrain);
                 if (language == "zh-CN" || i == 1)
                     Save(dialog, 1280, 720, Path.Combine(output, $"{id}-{i + 1}-{language}.png"));
-                if (i == 1 && id is "platen" or "stop" or "shaft") {
+                if (i == 1 && id is "platen" or "stop" or "shaft" or "platform" or "crushhead" or "elevator") {
                     Save(dialog, 390, 844, Path.Combine(output, $"{id}-portrait-{language}.png"));
                     var title = dialog.Children.Find<LabelWidget>("Ponder.Title");
                     var index = dialog.Children.Find<RealmPonderButtonWidget>("Ponder.Index");
@@ -154,6 +154,17 @@ internal static class PonderPreview {
             (Part.Pushrod, 2) => At(10,8).Interlocked && !At(10,6).Interlocked,
             (Part.Fork, 1) => At(10,8).Coupling == Coupling.Neutral && At(7,8).HasPort(3),
             (Part.Fork, 2) => At(10,8).Coupling == Coupling.Straight,
+            (Part.Timer, 1 or 2) => At(7,8).Pulse && At(10,8).Interlocked,
+            (Part.Crank, 1) => Line(7,8).ToolAt(new(8,1,8)) is { Kind: Part.Crank },
+            (Part.StrokeRod, 0) => Line(7,8).ToolAt(new(9,1,8)) == null,
+            (Part.StrokeRod, 1) => Line(7,8).ToolAt(new(9,1,8)) is { Kind: Part.Crank },
+            (Part.Fixture or Part.StampHead or Part.CrushHead, 1) =>
+                At(9,8).Grip == 1 && At(9,8).Die == (focus == Part.CrushHead ? Part.Breaker : Part.Platen) &&
+                Line(7,8).ToolAt(new(9,1,8)) is { Kind: Part.Crank },
+            (Part.Elevator, 1) => At(7,8).Lift == 1,
+            (Part.Chute, 1) => Terrain.ExtractContents(terrain.GetCellValue(8,2,8)) == WorkshopBlock.Index &&
+                WorkshopBlock.Kind(terrain.GetCellValue(8,2,8)) == Part.Chute,
+            (Part.Hoist or Part.Traverse or Part.Platform, 1) => At(7,8).Displacement is > 0 and < 2,
             _ => true
         };
         Check(ok, $"{focus} step {step + 1} does not operate as demonstrated.");

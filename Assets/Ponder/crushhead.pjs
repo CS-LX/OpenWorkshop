@@ -1,0 +1,13 @@
+toolBench("crushhead", "pStampHead");
+cue("teeth", 8, 8, () => {
+    wait(12); put(8, 8, 0); wait(12); seat(8, 8, "pCrushHead"); scene.rotateCamera(-24, 45);
+});
+cue("strike", 9, 8, () => {
+    toolCycle("ore", "ore"); wait(8); spin(7, 7, 4); collect();
+    spin(7, 7, 2); stock("ore", 9, 8); spin(7, 7, 2);
+}, watch);
+cue("powder", 9, 8, () => {
+    wait(12); spin(7, 7, 4); collect(); spin(7, 7, 2); stock("dust", 9, 8); spin(7, 7, 2);
+    discharge(); stock("dust", 9, 8); discharge();
+}, clear);
+done(9, 9);

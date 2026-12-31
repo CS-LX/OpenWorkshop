@@ -78,4 +78,59 @@
     " b "
     " a "
   </Recipe>
+  <Recipe Result="WorkshopBlock:516" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopTimer]">
+    "aba"
+    "aca"
+    " b "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:520" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopCrank]">
+    " b "
+    "bca"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:524" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopStrokeRod]">
+    " a "
+    "bbb"
+    " a "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:528" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopElevator]">
+    "bcb"
+    "b b"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:532" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopChute]">
+    "a a"
+    "a a"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:536" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopFixture]">
+    "bab"
+    "aca"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:540" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopStampHead]">
+    "aca"
+    "bbb"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:544" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopCrushHead]">
+    "aca"
+    "bbb"
+    "a a"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:548" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopHoist]">
+    "bac"
+    "bcb"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:552" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopTraverse]">
+    "acb"
+    "cbb"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:556" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopPlatform]">
+    "aaa"
+    "bab"
+    "aaa"
+  </Recipe>
 </Recipes>

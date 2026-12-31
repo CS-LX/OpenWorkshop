@@ -62,7 +62,7 @@ internal sealed class PonderAssembly : ILineWorld {
             part.TransformPositions(transform);
             mesh.AppendBlockMesh(part);
         }
-        if (s.Kind is not (Part.Rod or Part.Pushrod or Part.Cable)) {
+        if (s.Kind is not (Part.Rod or Part.Pushrod or Part.Cable or Part.Chute or Part.StrokeRod or Part.Platform)) {
             var (spot, light) = WorkshopRenderer.Lamp(s);
             var lamp = new BlockMesh();
             lamp.AppendBlockMesh(WorkshopMeshes.Get("Signal"));
@@ -84,6 +84,9 @@ internal sealed class PonderAssembly : ILineWorld {
             var s = new Station(p, WorkshopBlock.Kind(value), frame.Front, frame.Up);
             int pose = PoseAt(terrain, p);
             if (s.Kind == Part.Shaft && pose <= (int)Coupling.Neutral) s.Coupling = (Coupling)pose;
+            if (s.Kind == Part.Elevator) s.Lift = Math.Clamp(pose/4f,0,1);
+            if (s.Kind.IsPlatformDrive()) s.Displacement = Math.Clamp(pose/4f,0,4);
+            if (s.Kind is Part.Timer or Part.Crank) s.Quarter = pose & 3;
             if (s.Kind == Part.Junction) {
                 s.Mirrored = (pose & 2) != 0;
                 if ((pose & 1) != 0) s.GateAngle = (s.Mirrored ? -1 : 1) * MathF.PI / 2;
@@ -123,6 +126,16 @@ internal sealed class PonderAssembly : ILineWorld {
                     if (s.HasPort(port) && m_line.At(s.Position + Layout.Steps[port]) is { } next) running.Enqueue(next);
             }
         }
+        // Settle the cable after applying the sampled input angle. A paused lesson
+        // must not depend on how many frames were played before a seek.
+        if (m_line.Stations.Any(s => s.Kind == Part.Timer)) {
+            var cable = new Interlocks();
+            cable.Connect(m_line);
+            for (int i = 0; i < 7; i++) cable.Advance();
+        }
+        foreach (var s in m_line.Stations)
+            if (s.Kind == Part.Fixture && PoseAt(terrain, s.Position) == 1)
+                s.TryLoad(ItemsBlockManager.GetItemID("SteelIngot"), s.Face, true);
         return m_line;
     }
 

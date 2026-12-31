@@ -100,6 +100,9 @@ internal sealed class DriveTrain {
                         damping += stall * gain / limit;
                     }
                     break;
+                case Part.Hoist or Part.Traverse:
+                    drag += gain * (part.PlatformAttached ? .39f : .052f);
+                    break;
                 case Part.Flywheel:
                     drag += .022f * gain;
                     break;
@@ -108,15 +111,16 @@ internal sealed class DriveTrain {
                     // load for each installed output instead of offering free branches.
                     drag += .32f * gain;
                     break;
+                case Part.Crank:
                 case Part.Ram:
                     float stroke = part.Extension;
                     drag += gain * (.17f + .12f * stroke);
                     // Stock resists the closing punch, not the return stroke. The torque
                     // pulse travels back through the gear train to every driven branch.
-                    if (stroke > .68f && part.Phase < .5f &&
-                        line.At(part.Forward) is { Busy: true, Travel: 0, Released: false, Rejected: false } bed &&
-                        bed.Kind.IsDie() && !line.Conflicted(bed.Position)) {
-                        float resistance = bed.Kind == Part.Breaker ? .84f : .58f;
+                    if (stroke > .68f && part.Cycle < .5f &&
+                        part.DrivenBed is { Busy: true, Travel: 0, Released: false, Rejected: false } bed &&
+                        bed.NeedsTool && !line.Conflicted(bed.Position)) {
+                        float resistance = bed.Die == Part.Breaker ? .84f : .58f;
                         drag += gain * resistance * ((stroke - .68f) / .32f);
                     }
                     break;
@@ -142,7 +146,7 @@ internal sealed class DriveTrain {
         foreach (Station part in Members) {
             part.Speed = m_speed * part.Gain;
             float delta = part.Speed * dt;
-            part.ContactThisStep = part.Kind == Part.Ram && part.Phase < .5f && part.Phase + delta >= .5f;
+            part.ContactThisStep = part.Kind is Part.Ram or Part.Crank && part.Cycle < .5f && part.Cycle + delta >= .5f;
             // A reduction takes TWO input revolutions to bring its output key back to zero.
             part.Turns = part.Kind.IsRotor()
                 ? (float)(m_clock * (part.Gain / m_clockGain) % (part.Coupling == Coupling.Reduce ? 2 : 1))

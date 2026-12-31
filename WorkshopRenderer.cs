@@ -14,8 +14,12 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         m_env.BillboardDirection = camera.ViewDirection;
         foreach (Station s in line.Stations) {
             Vector3 center = new Vector3(s.Position) + new Vector3(.5f, 0, .5f);
-            if (Vector3.DistanceSquared(center, camera.ViewPosition) > range * range ||
-                !camera.ViewFrustum.Intersection(new BoundingBox(center - new Vector3(1.5f), center + new Vector3(1.5f)))) continue;
+            // Keep the visible end of an extended guide even when its drive is off-screen.
+            float reach = s.Kind.IsPlatformDrive() ? s.Displacement : 0;
+            var tip = reach > 0 ? center + new Vector3(s.Rail) * reach : center;
+            if (Vector3.DistanceSquared(center, camera.ViewPosition) > (range + reach) * (range + reach) ||
+                !camera.ViewFrustum.Intersection(new BoundingBox(Vector3.Min(center, tip) - new Vector3(1.5f),
+                    Vector3.Max(center, tip) + new Vector3(1.5f)))) continue;
             Point3 p = s.Position;
             TerrainChunk chunk = terrain.Terrain.GetChunkAtCell(p.X, p.Z);
             if (chunk is not { State: >= TerrainChunkState.InvalidVertices1 }) continue;
@@ -39,15 +43,17 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             float lift = Math.Clamp((front - .205f) / .085f, 0, 1);
             height = StockDimensions(target.Value).Height * Math.Max(lift, s.Feeler);
         }
-        var stock = s.Kind == Part.Ram ? line.At(s.Forward) : s;
-        float radius = stock is { Busy: true, Kind: Part.Roller or Part.Feeder } ? StockRadius(stock.Value) : .114f;
+        var stock = s.Kind is Part.Ram or Part.Crank or Part.StrokeRod ? line.At(s.Forward) : s;
+        float radius = stock is { Busy: true, Kind: Part.Roller or Part.Feeder or Part.Fixture } ? StockRadius(stock.Value) : .114f;
+        if (s is { Kind: Part.Fixture, Die: Part.Platen, Busy: true } && line.ToolAt(s.Position) is { } press)
+            radius *= Spread(s, Compression(s,press,StockDimensions(s.Value).Height));
         Motion.PoseParts(s, line, poses, height, radius);
         foreach (Pose part in poses) {
             Matrix matrix = part.Matrix * world;
             BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, part.SurfacePhase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);
         }
         // A bare shaft has no housing to carry a lamp.
-        if (s.Kind is Part.Rod or Part.Pushrod or Part.Cable) return;
+        if (s.Kind is Part.Rod or Part.Pushrod or Part.Cable or Part.StrokeRod or Part.Chute or Part.Platform) return;
         var (spot, light) = Lamp(s);
         Matrix lamp = Matrix.CreateTranslation(spot) * world;
         BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Get("Signal"), WorkshopMeshes.Skin, light, 1, ref lamp, env);
@@ -62,6 +68,10 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             _ => new Color(88, 178, 96)
         };
         Vector3 spot = s.Kind switch {
+            Part.Hoist or Part.Traverse => new Vector3(.288f,.74f,.201f),
+            Part.Elevator => new Vector3(.407f,1.784f,0),
+            Part.StampHead or Part.CrushHead => new Vector3(.298f,.801f,-.084f),
+            Part.Timer or Part.Crank => new Vector3(.261f,.264f,.289f),
             Part.Probe or Part.Fork => new Vector3(.089f,.652f,-.073f),
             Part.Stop => new Vector3(0,.925f,-.054f),
             Part.Ram => new Vector3(.226f, .962f, -.306f),
@@ -97,20 +107,39 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         return (StockSize/2,StockSize);
     }
 
+    static float Compression(Station s, Station head, float height) {
+        float gap = Layout.PunchBottom - Layout.RamTravel * head.Extension - Layout.DeckHeight;
+        float flat = s is { Die: Part.Platen, Hits: > 0, Released: false } ? .58f : 1;
+        return Math.Min(flat, gap / height);
+    }
+
+    static float Spread(Station s,float squash) =>
+        s is { Die: Part.Platen, Released: false } ? 1 + (1 - squash) * .62f : 1;
+
     internal static void DrawItem(PrimitivesRenderer3D batch, Station s, WorkshopLine line, DrawBlockEnvironmentData env) {
         var (bottom,height) = StockDimensions(s.Value);
-        float squash = s is { Kind: Part.Platen, Hits: > 0, Released: false } ? .58f : 1;
-        if (s.Kind.IsDie() && Math.Abs(s.Travel) < .40f && line.ToolAt(s.Position) is { } head && !line.Conflicted(s.Position)) {
-            float gap = Layout.PunchBottom - Layout.RamTravel * head.Extension - Layout.DeckHeight;
-            squash = Math.Min(squash, gap / height);
+        float squash = s is { Die: Part.Platen, Hits: > 0, Released: false } ? .58f : 1;
+        if (s.NeedsTool && Math.Abs(s.Travel) < .40f && line.ToolAt(s.Position) is { } head && !line.Conflicted(s.Position)) {
+            squash = Compression(s,head,height);
         }
         Vector3 pos = s.WorkPosition + (Layout.DeckHeight + bottom * squash - .588f) * Vector3.UnitY;
-        float spread = s is { Kind: Part.Platen, Released: false } ? 1 + (1 - squash) * .62f : 1;
+        float spread = Spread(s,squash);
         // A cross slide pushes sideways. It never spins the blank through its own shoe.
         int facing = s.Kind == Part.Roller && line.ToolAt(s.Position) is { } ram && !line.Conflicted(s.Position)
             ? (ram.Face + 1) & 3 : s.Travel < 0 ? s.Entry : s.Exit;
         Matrix item = Matrix.CreateScale(spread, squash, 1) * WorkshopMeshes.Basis(facing)
             * Matrix.CreateTranslation(pos);
+        if (s.Kind == Part.Chute) {
+            // Tilt about the underside and support both ends when the stock bridges a lip.
+            float half = StockRadius(s.Value, alongFeed: true);
+            float enter = .5f + s.Travel, leave = .5f - s.Travel;
+            float pitch = MathF.PI / 4 * Math.Clamp(Math.Min(enter,leave) / half,0,1);
+            float rise = half * MathF.Sin(pitch);
+            float back = Math.Min(half * MathF.Cos(pitch),enter) - rise;
+            float correction = Math.Max(0, Math.Max(back, rise - leave));
+            item = Matrix.CreateTranslation(0,bottom,0) * Matrix.CreateRotationX(pitch)
+                * WorkshopMeshes.Basis(s.Face) * Matrix.CreateTranslation(pos + (correction-bottom)*Vector3.UnitY);
+        }
         BlocksManager.Blocks[Terrain.ExtractContents(s.Value)].DrawBlock(batch, s.Value, Color.White, StockSize, ref item, env);
     }
 }

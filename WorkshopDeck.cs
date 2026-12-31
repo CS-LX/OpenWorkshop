@@ -17,7 +17,7 @@ internal sealed class WorkshopDeck(WorkshopControls controls) : IInventory {
 
     // Zero while occupied also prevents the host's swap fallback from replacing moving stock.
     public int GetSlotCapacity(int slot, int value) =>
-        slot == 0 && controls.IsLive && Station.Kind.IsTable() && !Station.Busy && value != 0 &&
+        slot == 0 && controls.IsLive && Station.CanLoad && value != 0 &&
         !WorkshopControls.IsScrewdriver(value) ? 1 : 0;
 
     public void AddSlotItems(int slot, int value, int count) {

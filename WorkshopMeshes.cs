@@ -106,7 +106,10 @@ internal static class WorkshopMeshes {
                 icon.AppendBlockMesh(moving);
             }
             float origin = kind.IsTable() ? .265f : kind.IsBar() ? Layout.AxisHeight : .43f;
-            if (kind.IsControl() && kind is not (Part.Cable or Part.Pushrod))
+            if (kind is Part.StampHead or Part.CrushHead) icon.TransformPositions(Matrix.CreateTranslation(0,-.5f,-.36f)*Matrix.CreateScale(.81f));
+            else if (kind == Part.Elevator) icon.TransformPositions(Matrix.CreateTranslation(0,-.9f,0) * Matrix.CreateScale(.72f));
+            else if (kind == Part.Chute) icon.TransformPositions(Matrix.CreateTranslation(0,.05f,0));
+            else if (kind.IsControl() && kind is not (Part.Cable or Part.Pushrod))
                 icon.TransformPositions(Matrix.CreateTranslation(0,-.5f,-.36f) * Matrix.CreateScale(.89f));
             else icon.TransformPositions(Matrix.CreateTranslation(0, -origin, 0));
             Icons[(int)kind] = icon;
@@ -125,6 +128,84 @@ internal static class Motion {
         }
         float a = s.Phase * MathF.Tau;
         switch (s.Kind) {
+            case Part.Platform:
+                return;
+            case Part.Hoist:
+            case Part.Traverse: {
+                bool up = s.Kind == Part.Hoist;
+                parts.Add(up ? new("WinchDrum",Matrix.CreateRotationX(a)*Move(0,.801f,-.212f)) :
+                    new("RackWheel",Matrix.CreateRotationX(a)*Move(0,.656f,.283f)));
+                if (s.Displacement > .001f) {
+                    if (up) parts.Add(new("LiftFoot",Matrix.Identity));
+                    float length = s.Displacement/4;
+                    var basis = up ? Matrix.CreateRotationX(-MathF.PI/2)*Move(0,.10f,1) : Move(0,.126f,.48f);
+                    for (int i=0;i<4;i++)
+                        parts.Add(new("RailStage"+i,Matrix.CreateScale(1,1,length+.022f) *
+                            Move(0,0,i*length)*basis));
+                }
+                break;
+            }
+            case Part.StampHead:
+            case Part.CrushHead: {
+                float stroke = s.Actuator?.Extension ?? 0;
+                if (line != null && (line.At(s.Forward) is not { Kind: Part.Fixture } target ||
+                    (target.Face & 1) == (s.Face & 1) || line.Conflicted(s.Forward))) return;
+                Matrix carriage = Move(0,-Layout.RamTravel*stroke,0);
+                parts.Add(new("ToolSlide",carriage));
+                parts.Add(new(s.Kind == Part.StampHead ? "FlatPunch" : "ToothPunch",carriage));
+                break;
+            }
+            case Part.Fixture:
+                for (int side=-1;side<=1;side+=2) {
+                    float openingWidth = .29f - s.Grip*(.29f - Math.Min(.225f,stockRadius+.006f));
+                    parts.Add(new("ClampJaw",Move(side*(openingWidth+.041f),0,0)));
+                }
+                break;
+            case Part.Elevator:
+                parts.Add(new("LiftTray",Move(0,s.Lift,0)));
+                for (int side = -1; side <= 1; side += 2) {
+                    for (int top = 0; top < 2; top++)
+                        parts.Add(new("ChainWheel",Matrix.CreateRotationX(-s.Lift/.104f) *
+                            Move(.392f*side,.265f+top*1.38f,0)));
+                    for (int j=0;j<8;j++) {
+                        float rise = (j*.17f+s.Lift) % 1.36f;
+                        parts.Add(new("ChainPin",Move(.392f*side,.265f+rise,-.104f)));
+                        parts.Add(new("ChainPin",Move(.392f*side,1.645f-rise,.104f)));
+                    }
+                }
+                break;
+            case Part.Chute:
+                return;
+            case Part.Timer:
+                parts.Add(new("TimingDisc", Matrix.CreateRotationX((s.Cycle-.25f)*MathF.Tau)*Move(0,.5f,-.18f)));
+                parts.Add(new("TimingPin",Move(0,.5f,s.Pulse ? .105f : .03f)));
+                return;
+            case Part.Crank:
+            case Part.StrokeRod: {
+                var crank = s.Kind == Part.Crank ? s : s.Actuator;
+                float travel = .36f * (crank?.Extension ?? 0);
+                var next = line?.At(s.Forward);
+                bool pushing = crank != null && next?.Kind == Part.Roller &&
+                    line!.ToolAt(s.Forward) == crank && !line.Conflicted(s.Forward);
+                // The rear pin follows the crank. Only a fitted output crosses the cell boundary.
+                float tip = pushing ? .791f + travel - stockRadius :
+                    crank != null && next?.Actuator == crank ? .66f + travel : .494f;
+                if (s.Kind == Part.Crank) {
+                    float turn = s.Cycle * MathF.Tau;
+                    float y = .18f * MathF.Sin(turn);
+                    parts.Add(new("CrankWeb",Matrix.CreateRotationX(turn)*Move(0,.5f,-.18f)));
+                    parts.Add(new("BigEnd",Matrix.CreateRotationX(MathF.Asin(y/.46f)) *
+                        Move(0,.5f+y,-.18f-.18f*MathF.Cos(turn))));
+                    parts.Add(new("CrankSlide",Move(0,.5f,.10f+travel)));
+                    float start = .12f + travel;
+                    parts.Add(new("StrokePin", Matrix.CreateScale(1, 1, 2 * (tip - start)) * Move(0, .5f, start)));
+                } else {
+                    float rear = crank != null ? -.34f + travel : -.494f;
+                    parts.Add(new("SlideBar", Matrix.CreateScale(1, 1, tip - rear) * Move(0, .5f, (rear + tip) / 2)));
+                }
+                if (pushing) parts.Add(new("FeedShoe", Move(0, 0, tip)));
+                return;
+            }
             case Part.Drive:
                 parts.Add(new("Wheel", Matrix.CreateRotationZ(Spin(s.Face)*a) * Move(0, Layout.AxisHeight, .302f)));
                 break;

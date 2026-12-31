@@ -1,8 +1,8 @@
 {
   "density": 64,
-  "atlas": 1024,
-  "charts": 2396,
-  "closed_parts": 219,
+  "atlas": 2048,
+  "charts": 3588,
+  "closed_parts": 385,
   "groups": {
     "Drive": {
       "objects": 4,
@@ -243,10 +243,142 @@
     "Plunger": {
       "objects": 1,
       "faces": 84
+    },
+    "Timer": {
+      "objects": 15,
+      "faces": 348
+    },
+    "TimingDisc": {
+      "objects": 3,
+      "faces": 117
+    },
+    "TimingPin": {
+      "objects": 1,
+      "faces": 32
+    },
+    "Crank": {
+      "objects": 15,
+      "faces": 348
+    },
+    "CrankWeb": {
+      "objects": 5,
+      "faces": 184
+    },
+    "BigEnd": {
+      "objects": 3,
+      "faces": 84
+    },
+    "CrankSlide": {
+      "objects": 1,
+      "faces": 20
+    },
+    "StrokePin": {
+      "objects": 1,
+      "faces": 32
+    },
+    "StrokeRod": {
+      "objects": 6,
+      "faces": 224
+    },
+    "SlideBar": {
+      "objects": 2,
+      "faces": 64
+    },
+    "FeedShoe": {
+      "objects": 1,
+      "faces": 20
+    },
+    "Elevator": {
+      "objects": 17,
+      "faces": 316
+    },
+    "LiftTray": {
+      "objects": 8,
+      "faces": 160
+    },
+    "ChainWheel": {
+      "objects": 2,
+      "faces": 76
+    },
+    "ChainPin": {
+      "objects": 1,
+      "faces": 20
+    },
+    "Chute": {
+      "objects": 7,
+      "faces": 70
+    },
+    "Fixture": {
+      "objects": 13,
+      "faces": 326
+    },
+    "ClampJaw": {
+      "objects": 2,
+      "faces": 40
+    },
+    "StampHead": {
+      "objects": 6,
+      "faces": 204
+    },
+    "CrushHead": {
+      "objects": 6,
+      "faces": 204
+    },
+    "ToolSlide": {
+      "objects": 1,
+      "faces": 20
+    },
+    "FlatPunch": {
+      "objects": 2,
+      "faces": 26
+    },
+    "ToothPunch": {
+      "objects": 5,
+      "faces": 44
+    },
+    "Hoist": {
+      "objects": 13,
+      "faces": 284
+    },
+    "Traverse": {
+      "objects": 11,
+      "faces": 232
+    },
+    "WinchDrum": {
+      "objects": 1,
+      "faces": 108
+    },
+    "RackWheel": {
+      "objects": 3,
+      "faces": 78
+    },
+    "Platform": {
+      "objects": 6,
+      "faces": 120
+    },
+    "RailStage0": {
+      "objects": 2,
+      "faces": 40
+    },
+    "RailStage1": {
+      "objects": 2,
+      "faces": 40
+    },
+    "RailStage2": {
+      "objects": 2,
+      "faces": 40
+    },
+    "RailStage3": {
+      "objects": 2,
+      "faces": 40
+    },
+    "LiftFoot": {
+      "objects": 1,
+      "faces": 20
     }
   },
-  "polygons": 5820,
-  "max_relative_uv_error": 0.0001117,
+  "polygons": 7951,
+  "max_relative_uv_error": 0.0003555,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0
 }

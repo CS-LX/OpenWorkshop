@@ -1,0 +1,13 @@
+bench("strokerod", 6, 7, 10, 9, 4.6, 23, [[7, 7, "driveZ"], [7, 8, "pCrank"],
+    [9, 8, "rollerZ"], [10, 8, "chest"]]);
+cue("gap", 8, 8, () => {
+    wait(18); seat(8, 8, "pCrossed"); spin(7, 7, 12);
+}, watch);
+cue("align", 8, 8, () => {
+    wait(12); put(8, 8, "pStrokeRod"); arrow(7, 8, 9, 8); spin(7, 7, 12);
+});
+cue("reach", 9, 8, () => {
+    stock("steelZ", 9, 8); wait(16); spin(7, 7, 2, 6);
+    travel(.18, 0, 12); spin(7, 7, 2, 6); send(7, 7, .82, 0, 4); collect();
+}, clear);
+done(10, 8);

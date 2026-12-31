@@ -3,7 +3,7 @@ using Engine;
 namespace OpenWorkshop;
 
 // These numeric values are saved in block data. Append future parts at the end.
-internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet, Probe, Cable, Fork, Stop, Pushrod }
+internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet, Probe, Cable, Fork, Stop, Pushrod, Timer, Crank, StrokeRod, Elevator, Chute, Fixture, StampHead, CrushHead, Hoist, Traverse, Platform }
 internal enum Condition { Idle, Coasting, Running, Stalled, NoRam, Conflict, Waiting, Working, Blocked, NoRecipe, GearConflict, NeedEngine, UnderSpeed, Held, NoTarget, Slack, Pulled }
 internal enum Ratio { Direct, Low, High }
 // Stored by number. The front of a geared coupling is identified by the arrow on its bearing.
@@ -17,6 +17,7 @@ internal interface ILineWorld {
     int TakeOne(Point3 inventory);
     bool PutOne(Point3 inventory, int value);
     void Contact(Station bed, bool finished);
+    bool IsClear(Point3 cell) => true;
 }
 
 internal static class Layout {
@@ -39,11 +40,12 @@ internal static class Layout {
     public static bool HasBase(this Part kind) => kind is Part.Drive or Part.Shaft or Part.Flywheel or Part.Outlet;
     public static bool IsControl(this Part kind) => kind is Part.Probe or Part.Cable or Part.Fork or Part.Stop or Part.Pushrod;
     public static bool IsBar(this Part kind) => kind is Part.Rod or Part.Pushrod;
-    public static bool IsRotor(this Part kind) => kind == Part.Rod || kind.HasBase();
-    public static bool IsTable(this Part kind) => kind is Part.Roller or Part.Platen or Part.Breaker or Part.Junction or Part.Feeder or Part.Belt;
+    public static bool IsRotor(this Part kind) => kind is Part.Rod or Part.Timer or Part.Crank || kind.HasBase();
+    public static bool IsTable(this Part kind) => kind is Part.Roller or Part.Platen or Part.Breaker or Part.Junction or Part.Feeder or Part.Belt or Part.Elevator or Part.Chute or Part.Fixture;
     public static float Pitch(this Part kind) => kind switch {
         Part.Belt => BeltLength, Part.Feeder => FeederLength, _ => 1.25f
     };
+    public static bool IsPlatformDrive(this Part kind) => kind is Part.Hoist or Part.Traverse;
     public static bool IsDie(this Part kind) => kind is Part.Platen or Part.Breaker;
     public static float Stroke(float phase) {
         // Crank-slider with a connecting rod four times the crank radius.
@@ -62,6 +64,20 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public int Face => Frame.Front;
     public Point3 Forward => Position + Layout.Steps[Face];
     public float Turns;
+    public int Quarter;
+    public int Range = 2;
+    public int Dock;
+    public float Displacement;
+    public bool PlatformAttached;
+    public Point3 Rail => Kind == Part.Hoist ? Point3.UnitY : Layout.Steps[Face];
+    public float Cycle => (Phase + Quarter * .25f) % 1;
+    public bool Pulse => Kind == Part.Timer && Cycle is >= .25f and < .5f;
+    public Station? Actuator;
+    public bool TakesStroke => Kind is Part.StrokeRod or Part.StampHead or Part.CrushHead;
+    public bool NeedsTool => Kind.IsDie() || Kind == Part.Fixture;
+    public Part Die = kind == Part.Fixture ? Part.Platen : kind;
+    public Station? DrivenBed;
+    public float Grip => Kind == Part.Fixture && Busy && !Released && !Rejected && Travel == 0 ? 1 : 0;
     public float Speed;
     // The manual selector stays where the player left it while a fork holds the jaws apart.
     public Coupling ManualCoupling;
@@ -103,6 +119,11 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public bool HasPort(int port) => (Ports & (1 << port)) != 0;
     public bool HasFitting(int port) => ((Ports | FreePorts) & (1 << port)) != 0;
     public bool Accepts(int port) => Kind switch {
+        Part.Timer or Part.Crank => port < 4 && (port & 1) != (Face & 1),
+        Part.StrokeRod or Part.StampHead or Part.CrushHead or Part.Chute => false,
+        Part.Elevator => port < 4 && port != Face,
+        Part.Platform => false,
+        Part.Hoist or Part.Traverse => port < 4 && port != Face,
         _ when Kind.IsControl() => false,
         Part.Shaft => Coupling == Coupling.Distributor || port == Layout.Opposite(Face) || port == Face && Coupling != Coupling.Neutral,
         Part.Rod or Part.Flywheel => port == Face || port == Layout.Opposite(Face),
@@ -122,6 +143,10 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public int Entry;
     public int Exit;
     public float Travel;
+    public float Lift;
+    public int Rise => Kind switch { Part.Elevator => 1, Part.Chute => -1, _ => 0 };
+    public bool CanLoad => Kind.IsTable() && !Busy && Lift == 0;
+    public float SurfaceOffset => Kind == Part.Chute ? -(.5f + Travel) : Lift;
     // Reserve the last .2 block for the front half of the stock at a chest or open end.
     public float Handoff = .5f;
     public bool Released;
@@ -134,8 +159,14 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public uint StockRevision { get; private set; }
     public bool Busy => Value != 0;
     public float Phase => Turns - MathF.Floor(Turns);
-    public float Extension => Layout.Stroke(Phase);
-    public Point3 Destination => Position + Layout.Steps[Exit];
+    public float Extension => StrokeAt(Cycle);
+    public float StrokeAt(float phase) {
+        if (Kind != Part.Crank) return Layout.Stroke(phase);
+        float c = MathF.Cos(phase * MathF.Tau);
+        const float ratio = .46f / .18f;
+        return (1 - c + MathF.Sqrt(ratio * ratio - 1 + c*c) - ratio) / 2;
+    }
+    public Point3 Destination => Position + Layout.Steps[Exit] + Point3.UnitY * Rise;
     public int Side => (Face + (Mirrored ? 3 : 1)) & 3;
     public float GateTarget {
         get {
@@ -152,14 +183,14 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     }
 
     public bool TryLoad(int value, int entry, bool atCenter = false) {
-        if (!Kind.IsTable() || Busy || value == 0) return false;
+        if (!CanLoad || value == 0) return false;
         StockRevision++;
         Value = value;
         Count = 1;
         Entry = entry & 3;
         Exit = Face;
         Overrun = 0;
-        Travel = atCenter ? 0 : -0.5f;
+        Travel = atCenter && Kind != Part.Chute ? 0 : -0.5f;
         Released = false;
         Rejected = false;
         Hits = 0;
@@ -175,6 +206,11 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public void Turn(int face, int? up = null) {
         Frame = Mounting.For(Kind,face,up ?? Frame.Up);
         if (Kind == Part.Probe) { Dwell = 0; Feeler = 0; }
+        if (Kind == Part.Chute) {
+            // A turn swings the entire ramp with the load, without lifting it back uphill.
+            Entry = Exit = Face;
+            return;
+        }
         if (Released) {
             Exit = Face;
             Travel = 0;
@@ -184,7 +220,7 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public Vector3 WorkPosition {
         get {
             Point3 axis = Layout.Steps[Travel < 0 ? Entry : Exit];
-            return new Vector3(Position) + new Vector3(0.5f, 0.588f, 0.5f) + new Vector3(axis) * Travel;
+            return new Vector3(Position) + new Vector3(0.5f, 0.588f + SurfaceOffset, 0.5f) + new Vector3(axis) * Travel;
         }
     }
 }

@@ -108,6 +108,11 @@ def paint(ch):
     X=x-w/2; Y=y-h/2
     edge=np.minimum(np.minimum(x,w-x),np.minimum(y,h-y))
     a=base[k]+rng.normal(0,1.9,x.shape)
+    if k=='grate':
+        # Alternating pairs of raised tread lozenges on a zinc perimeter.
+        u=(x+y)%12; v=(y-x)%12
+        ridge=((abs(u-3)<1.25)&(abs(v-4)<3))|((abs(v-10)<1.25)&(abs(u-8)<3))
+        a+=np.where(edge<2,49,np.where(ridge,27,-5))
     if k in ('machined','roller','satin','ground','steel','zinc'):
         a+=np.sin(y*2.5)*1.4+rng.normal(0,1.3,(1,ch.w))
     if k in ('zinc','cast','iron','pan'): a+=rng.normal(0,3,x.shape)

@@ -16,6 +16,7 @@ public sealed class WorkshopLoader : ModLoader {
 public sealed class WorkshopBlock : Block, IRotatableDevice {
     public static int Index = 555;
     public override bool IsIndexDynamic => false;
+    static readonly BoundingBox[] DeckTile = [new(new(0,0,0), new(1,.24f,1))];
     static readonly BoundingBox[] Table = [new(new(0, 0, 0), new(1, .47f, 1))];
     static readonly BoundingBox[][] Control = MountedBoxes([new(new(.25f, 0, .24f), new(.75f, .76f, .85f))]);
     static readonly BoundingBox[][] Stop = MountedBoxes([new(new(.25f, 0, .24f), new(.75f, .94f, .97f))]);
@@ -33,7 +34,7 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
     internal static Part Kind(int value) {
         int data = Terrain.ExtractData(value);
         int code = ((data >> 2) & 15) | ((data >> 5) & 16);
-        return code <= (int)Part.Pushrod ? (Part)code : Part.Roller;
+        return code <= (int)Part.Platform ? (Part)code : Part.Roller;
     }
     // Bits 2..5 keep the saved part ID. Bits 0..1 turn in the mounting plane and
     // bits 6..8 select the supporting surface. Bit 9 extends the part ID without changing existing mounts.
@@ -108,8 +109,10 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
         drops.Add(new BlockDropValue { Value = Make(Kind(oldValue)), Count = 1 });
     }
     public override BoundingBox[] GetCustomCollisionBoxes(SubsystemTerrain terrain, int value) => Kind(value) switch {
+        Part.Platform => DeckTile,
+        Part.Elevator or Part.Hoist or Part.Traverse => Head,
         Part.Probe or Part.Fork => Control[Frame(value).Index], Part.Stop => Stop[Frame(value).Index], Part.Cable => Cable,
-        Part.Drive => DriveBoxes[Frame(value).Index], Part.Shaft => ShaftBoxes[Frame(value).Index], Part.Ram => Head,
+        Part.Drive => DriveBoxes[Frame(value).Index], Part.Shaft => ShaftBoxes[Frame(value).Index], Part.Ram or Part.Timer or Part.Crank or Part.StrokeRod or Part.StampHead or Part.CrushHead => Head,
         Part.Rod or Part.Pushrod => Face(value) switch { 1 => RodX, 4 => RodY, _ => RodZ },
         Part.Flywheel or Part.Outlet => RotaryBoxes[Frame(value).Index], _ => Table
     };

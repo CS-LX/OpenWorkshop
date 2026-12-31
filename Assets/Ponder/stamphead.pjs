@@ -1,0 +1,10 @@
+toolBench("stamphead", "pCrushHead");
+cue("fit", 8, 8, () => {
+    wait(14); put(8, 8, 0); wait(12); seat(8, 8, "pStampHead"); arrow(7, 8, 9, 8, fit, 2.16);
+});
+cue("first", 9, 8, () => { toolCycle("steelZ", "thin"); }, watch);
+cue("plate", 9, 8, () => {
+    wait(12); spin(7, 7, 4, 6); collect(); spin(7, 7, 2, 6);
+    stock("plate", 9, 8); spin(7, 7, 2, 6); discharge();
+}, clear);
+done(9, 9);

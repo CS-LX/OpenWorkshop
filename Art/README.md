@@ -16,6 +16,7 @@
 - [Interroll 现场的辊道和转向机构](https://www.interroll.com/fileadmin/user_upload/banner-mcp.jpg)展示了金属滚筒和深色边轨。游戏里把输送面保持开放，沿边轨铺白色双箭头，玩家能从侧面跟着读方向。
 - [大陆集团对带体配方的说明](https://www.continental-industry.com/cl/en/innovation-stories/success-stories/conveyor-belt-materials)提到炭黑对强度、耐久和耐磨的作用。取料台用深色橡胶和夹持轮。[Habasit NVT-741 数据表](https://tdm.habasit.com/PDS/en-us/Conveyor%20belts/NVT-741-en-us.pdf)提供了深绿、哑光、塑料覆面的实际样本。游戏中把绿面分配给高速直送，颜色和速度的对应是本模组的设计选择。
 - [SCHMIDT 装配压机，第 6 页](https://www.schmidttechnology.de/wp-content/uploads/2024/01/SCHMIDT-Presses_en.pdf#page=6)可见浅灰承力机身、深色握柄和独立操作件。游戏压头保留了开口，从侧面能看清下模与坯料，手轮设一圈暗红色轮缘。
+- [SCHUNK 对中夹具](https://schunk.com/us/en/workpiece-clamping-technology/manual-clamping-systems/centric-clamping-vises/c/PUB_8521)和 [NERAK 垂直输送机](https://www.nerak-systems.com/hubfs/_%20Brochures/NERAK%20Unit%20Handling%20Conveyors.pdf?hsLang=en#page=12)用于对照夹爪开口、双侧导向和托盘位置。新部件的截面在 [extensions.py](extensions.py)。
 
 ## 玩家视角复查
 
@@ -67,7 +68,9 @@
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Motion
 ```
 
-[动作预览](../Tools/WorkshopPreview/MotionPreview.cs)会把 17 种构件的定相位图存到 `bin/Preview/Motion`。横推、压板和碎矿各看一整圈的 24 个位置。比较四分之一圈和四分之三圈时的连杆销心，两个止点都对齐仍可能在中程脱节。检查全伸位置的两级套接、冲头最低点与砧面间隙、挡板收起高度和推拉杆两端时，程序按 361 个位置读取导出模型顶点。
+[动作预览](../Tools/WorkshopPreview/MotionPreview.cs)会把 28 种构件的定相位图存到 `bin/Preview/Motion`。横推、压板和碎矿各看一整圈的 24 个位置。比较四分之一圈和四分之三圈时的连杆销心，两个止点都对齐仍可能在中程脱节。检查全伸位置的两级套接、冲头最低点与砧面间隙、挡板收起高度和推拉杆两端时，程序按 361 个位置读取导出模型顶点。
+
+[新机构对照图](Expansion.png)取自上述预览。平台的每张图从宿主移动方块组读取台板位置。另用 361 个角度检查传力杆两端、三种宽度的工件和脱开状态。执行 `python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py --parts-only` 可单独更新部件速查与新机构对照图。
 
 用 `-Control -Stills` 复查实际堵料和复位。出料还没离开时，挡停器先阻止取料台取下一件，等工件通过才落下挡板。再用 `-Factory -Stills` 检查单侧脱开、重接和备用传动路径。
 
@@ -79,7 +82,7 @@
 blender -b --factory-startup --python-exit-code 1 -P Addons/OpenWorkshop/Art/build.py
 ```
 
-按[构建与复验](../README.md#构建与复验)重建模组包并运行普通、`-LineShaft` 和 `-Transmission` 预览，沿用其中的 `$game`。图册脚本读取预览输出，需要 Pillow 和微软雅黑字体。美术对照图取自普通预览图标、已选定的 [Operator.png](Operator.png) 与 `-Transmission` 的引擎侧视图。更新机位、参考物顺序或操作侧截图时，同步核对[制图脚本](../Tools/WorkshopPreview/style_sheet.py)里的图标编号和引线位置。
+按[构建与复验](../README.md#构建与复验)重建模组包并运行普通、`-Motion`、`-LineShaft` 和 `-Transmission` 预览，沿用其中的 `$game`。图册脚本读取预览输出，需要 Pillow 和微软雅黑字体。美术对照图取自普通预览图标、已选定的 [Operator.png](Operator.png) 与 `-Transmission` 的引擎侧视图。更新机位、参考物顺序或操作侧截图时，同步核对[制图脚本](../Tools/WorkshopPreview/style_sheet.py)里的图标编号和引线位置。
 
 ```powershell
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Factory

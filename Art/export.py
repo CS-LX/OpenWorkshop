@@ -189,6 +189,49 @@ for x,name in enumerate(('Probe','Cable','Fork','Stop')):
         fit('StopGuide',lambda a:base@pose(.274,.821-.103*stroke(a),.98))
 fit('Pushrod',pose(5.4,0,6))
 fit('Plunger',lambda a:pose(5.4,.5,6+.096*(stroke(a)-.5)))
+base=pose(-3,0,8)
+fit('Timer',base)
+fit('TimingDisc',lambda a:base@pose(0,.5,-.18)@rx(a-pi/2))
+fit('TimingPin',lambda a:base@pose(0,.5,.03+(.075 if pi/2<=a%(2*pi)<pi else 0)))
+base=pose(-1,0,8)
+fit('Crank',base)
+def slide(a): return -.18*math.cos(a)+math.sqrt(.46**2-(.18*math.sin(a))**2)-.28
+fit('CrankWeb',lambda a:base@pose(0,.5,-.18)@rx(a))
+fit('BigEnd',lambda a:base@pose(0,.5+.18*math.sin(a),-.18-.18*math.cos(a))@rx(math.asin(.18*math.sin(a)/.46)))
+fit('CrankSlide',lambda a:base@pose(0,.5,.10+slide(a)))
+fit('StrokePin',lambda a:base@pose(0,.5,.12+slide(a))@Matrix.Diagonal((1,1,1.08,1)))
+fit('StrokeRod',base@pose(0,0,1))
+fit('SlideBar',lambda a:base@pose(0,.5,1.1685+slide(a))@Matrix.Diagonal((1,1,1.017,1)))
+fit('FeedShoe',lambda a:base@pose(0,0,1.677+slide(a)))
+base=pose(1,0,8)
+fit('Elevator',base)
+fit('LiftTray',lambda a:base@pose(0,stroke(a),0))
+for side in (-1,1):
+    for y in (.265,1.645): fit('ChainWheel',lambda a:base@pose(side*.392,y,0)@rx(-stroke(a)/.104))
+    for j in range(8):
+        fit('ChainPin',lambda a:base@pose(side*.392,.265+(.17*j+stroke(a))%1.36,-.104))
+        fit('ChainPin',lambda a:base@pose(side*.392,1.645-(.17*j+stroke(a))%1.36,.104))
+fit('Chute',pose(1,1,9))
+for x,kind,head in ((3,'StampHead','FlatPunch'),(5,'CrushHead','ToothPunch')):
+    base=pose(x,0,8)
+    fit(kind,base)
+    fit('ToolSlide',lambda a:base@pose(0,-.27*stroke(a),0))
+    fit(head,lambda a:base@pose(0,-.27*stroke(a),0))
+    fit('Fixture',base@pose(0,0,1,pi/2))
+    for side in (-1,1): fit('ClampJaw',lambda a:base@pose(0,0,1+side*(.33-.111*stroke(a)),pi/2))
+for x,kind in ((-3,'Hoist'),(1,'Traverse')):
+    base=pose(x,0,12)
+    fit(kind,base)
+    up=kind=='Hoist'
+    if up:
+        fit('LiftFoot',base)
+        fit('WinchDrum',lambda a:base@pose(0,.801,-.212)@rx(a))
+    else: fit('RackWheel',lambda a:base@pose(0,.656,.283)@rx(a))
+    for i in range(4):
+        fit('RailStage'+str(i),lambda a:base@pose(0,.1 if up else .126,1 if up else .48)@rx(-pi/2 if up else 0)@
+            pose(0,0,i*.5*stroke(a))@Matrix.Diagonal((1,1,.5*stroke(a)+.02,1)))
+    for dx in (-1,0,1):
+        fit('Platform',lambda a:base@pose(dx,2*stroke(a) if up else 0,1 if up else 1+2*stroke(a)))
 assert placed==set(groups)
 scene.frame_set(9)
 for area in bpy.context.screen.areas:

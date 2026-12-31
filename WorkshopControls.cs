@@ -131,7 +131,7 @@ internal sealed class WorkshopControls(WorkshopLine line, Station station, IInve
                 station.Sample = 0;
                 break;
             case Operation.Load when kind.IsTable():
-                if (station.Busy || expectedItem == 0 || expectedItem != Held || IsScrewdriver(expectedItem))
+                if (!station.CanLoad || expectedItem == 0 || expectedItem != Held || IsScrewdriver(expectedItem))
                     return ActionResult.Unavailable;
                 // The host also handles creative items that cannot be duplicated.
                 if (inventory.RemoveSlotItems(inventory.ActiveSlotIndex, 1) != 1)
