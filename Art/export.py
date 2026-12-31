@@ -286,7 +286,13 @@ for j,name in enumerate(('Helm','Motor','Wheel','Steering','Pontoon','Propeller'
     fit(name,pose(x,0,25))
     if name in ('Wheel','Steering'):
         fit('RoadTire',lambda a:pose(x,.471,25,.36*math.sin(a) if name=='Steering' else 0)@rx(a))
+        if name=='Steering':
+            fit('SteerRing',lambda a:pose(x,.471,25,.36*math.sin(a))@rx(a))
         fit('KingPin',lambda a:pose(x,.471,25,.36*math.sin(a) if name=='Steering' else 0))
+        fit('SteerMount' if name=='Steering' else 'DriveMount',pose(x,.471,25))
+    elif name in ('Pontoon','LiftFan'):
+        fit('SideRail',pose(x,.5,25))
+fit('ReturnArm',pose(-2,.5,25)@rx(pi/2))
 fit('MotorFan',lambda a:pose(-4,.5,25)@pose(.426,0,0)@rx(a))
 fit('Impeller',lambda a:pose(6,.5,25,a))
 fit('Screw',lambda a:pose(4,.5,25)@rz(a))

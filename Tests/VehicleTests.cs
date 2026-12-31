@@ -33,6 +33,68 @@ public sealed class VehicleTests {
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AxleEndsFollowTheActualFrameOnEitherHand(int face) {
+        var parts=new List<Pose>();
+        var line=new WorkshopLine(new PonderAssembly());
+        var p=new Point3(13,7,-6);
+        var right=Layout.Steps[(face+1)&3];
+        var wheel=new Station(p,Part.Steering,face) { Steer=-.46f,Turns=.38f };
+        line.Add(wheel);
+        void Check(params int[] expected) {
+            Motion.PoseParts(wheel,line,parts);
+            Assert.Single(parts,p=>p.Name=="RoadTire");
+            foreach (string name in new[]{"SteerMount","KingPin"}) {
+                var sides=parts.Where(part=>part.Name==name)
+                    .Select(part=>Math.Sign(part.Matrix.Right.X)).Order().ToArray();
+                Assert.Equal(expected,sides);
+            }
+        }
+        Check();
+        line.Add(new(p-right,Part.Truss,0));
+        Check(-1);
+        line.Add(new(p+right,Part.Truss,0));
+        Check(-1,1);
+        line.Remove(p-right);
+        Check(1);
+        line.Remove(p+right);
+        line.Add(new(p+Point3.UnitY,Part.Truss,0));
+        Check(1);
+        Assert.True(Assert.Single(parts,p=>p.Name=="ReturnArm").Matrix.M32>.99f);
+    }
+
+    [Fact]
+    public void CabinAndFloatsHaveNoConveyorRollersAndTheSteeringMarkFollowsTheWheel() {
+        var parts=new List<Pose>();
+        var line=new WorkshopLine(new PonderAssembly());
+        Motion.PoseParts(new(default,Part.Helm,0),line,parts);
+        Assert.Empty(parts);
+        Motion.PoseParts(new(default,Part.Pontoon,0),line,parts);
+        Assert.Empty(parts);
+        Motion.PoseParts(new(default,Part.Steering,0) { Steer=.46f,Turns=.31f },line,parts);
+        Assert.Equal(parts.Single(p=>p.Name=="RoadTire").Matrix,parts.Single(p=>p.Name=="SteerRing").Matrix);
+    }
+
+    [Fact]
+    public void MovingVehicleCannotPickUpAnAxleFromTheSurroundingWorld() {
+        var grid=new VehicleGrid(Rig(Part.Wheel),0);
+        var line=new WorkshopLine(new PonderAssembly());
+        var parts=new List<Pose>();
+        foreach (var wheel in grid.Modules.Where(m=>m.Kind is Part.Wheel or Part.Steering)) {
+            var outside=wheel.Position.X*Point3.UnitX;
+            line.Add(new(wheel.Position+outside,Part.Truss,0));
+            Motion.PoseParts(wheel,line,parts,vehicle:grid);
+            var mount=Assert.Single(parts,p=>p.Name is "SteerMount" or "DriveMount");
+            Assert.Equal(-wheel.Position.X,Math.Sign(mount.Matrix.Right.X));
+            Assert.Single(parts,p=>p.Name=="KingPin");
+            Assert.DoesNotContain(parts,p=>p.Name=="ReturnArm");
+        }
+    }
+
     [Fact]
     public void MotorAndRunningGearAreRequiredBeforeTakingTerrain() {
         var cells=Rig(Part.Wheel);

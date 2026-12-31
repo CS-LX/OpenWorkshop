@@ -401,7 +401,7 @@
   "wheel.dock": "在平地停车。遇到台阶先倒车绕开，轮子不能爬整格高的坎。",
   "chapter.steering": "转向轮组",
   "steering.fit.title": "组装",
-  "steering.fit": "前格框架左右各装一组转向轮，和后轮同向。橙色拉杆标出前轮。",
+  "steering.fit": "前格框架左右各装一组转向轮，和后轮同向。前轮轮毂有一圈橙色标记。",
   "steering.run.title": "驾驶",
   "steering.run": "前进时左右转向。内外轮各走各的弧线，倒车时车头转向相反。",
   "steering.dock.title": "停靠",

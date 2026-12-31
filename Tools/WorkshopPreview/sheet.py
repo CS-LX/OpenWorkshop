@@ -58,7 +58,7 @@ data=[
     (67,'载具驾驶台','站在橙箭头上，空手点脚下'),
     (68,'试验动力机','装在驾驶台后方的框架上'),
     (69,'驱动车轮','成对装在后格两侧，接地驱动'),
-    (70,'转向轮组','前格两侧各一组，橙色标记'),
+    (70,'转向轮组','前格两侧各一组，轮毂带橙环'),
     (71,'导管推进器','装在车尾，橙色舵叶朝后'),
     (72,'密封浮筒','两侧对称安装，留出浮力余量'),
     (73,'升力风扇','跳跃升高，潜行降低，交互降落')]
@@ -106,6 +106,11 @@ for i,(key,title,caption) in enumerate(scenes):
     d.text((x+66,y+350),title,font=font(31,True),fill=white)
     d.text((x+66,y+396),caption,font=font(23),fill=muted)
 board.save(root/'Art'/'Expansion.png',optimize=True)
+board=Image.new('RGB',(980,632),bg)
+for i,key in enumerate(('Assembly-kit','Assembly-lock','Hoist-frame-high','Traverse-frame-high')):
+    im=Image.open(source/'Motion'/(key+'.png')).convert('RGB')
+    board.paste(im.resize((486,312),Image.Resampling.LANCZOS),(490*(i%2),316*(i//2)))
+board.save(root/'docs'/'动态结构-P1.png',optimize=True)
 moves=[
     ('Unit-Turntable-half','机械旋转轴承','竖轴转动，90° 至 360°'),
     ('Unit-Hinge-half','机械铰链','横轴翻转，90° 或 180°'),
@@ -145,7 +150,7 @@ for i,(key,title,caption) in enumerate(mobile):
     d.text((x+64,y+399),caption,font=font(22),fill=muted)
 board.save(root/'docs'/'动态结构-P3.png',optimize=True)
 vehicles=[
-    ('Road','接地行驶','后轮驱动，橙色转向轮装在前方'),
+    ('Road','接地行驶','后轮驱动，前轮轮毂带橙色环'),
     ('Linkage','随车转向','前轮绕主销偏转，两侧按各自路程滚动'),
     ('Cruise','浮筒吃水','四只浮筒分担重量，尾桨推进'),
     ('Rudder','船底与尾舵','移去水面，检查桨叶与橙色舵板'),
@@ -162,6 +167,21 @@ for i,(key,title,caption) in enumerate(vehicles):
     d.text((x+64,y+357),title,font=font(29,True),fill=white)
     d.text((x+64,y+399),caption,font=font(22),fill=muted)
 board.save(root/'docs'/'动态结构-P4.png',optimize=True)
+axles=[
+    ('Outer','单侧安装 · 轮外','外侧只留轮毂，橙环标识转向轮'),
+    ('Axle','单侧安装 · 轮内','半轴接入转向座，横梁搭在两根立柱上'),
+    ('Lock','转到极限','支架固定，轮胎和半轴一起偏转'),
+    ('Through','两侧都有框架','左右各保留一套轴座和半轴')]
+board=Image.new('RGB',(1320,1000),bg)
+d=ImageDraw.Draw(board)
+for i,(key,title,caption) in enumerate(axles):
+    x,y=12+(i%2)*654,12+(i//2)*494
+    im=Image.open(source/'Motion'/('Vehicle-'+key+'.png')).convert('RGB')
+    d.rectangle((x,y,x+641,y+481),fill=(43,51,55))
+    board.paste(im.resize((642,413),Image.Resampling.LANCZOS),(x,y))
+    d.text((x+20,y+395),title,font=font(29,True),fill=white)
+    d.text((x+20,y+436),caption,font=font(23),fill=muted)
+board.save(root/'docs'/'车轮安装.png',optimize=True)
 if '--parts-only' in sys.argv: sys.exit(0)
 
 # Same cameras and host lighting on both modes. Keep the underside visible.

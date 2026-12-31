@@ -89,6 +89,7 @@ base={'iron':67,'frame':94,'steel':161,'machined':206,'zinc':188,'rubber':28,'da
       'flatmark':68,'toothmark':68,'branch':53,'headmark':197}
 base.update(shaftsteel=174,inertia=64,cap=95,flange=178,roller=148,ground=92,knurl=28,rim=56,key=106,witness=84,rail=57,direction=62,pvc=83,mat=45)
 base.update(petrol=83,stroke=164,braid=34,wire=117)
+base.update(mill=133,graphite=73,putty=193,alloy=173)
 atlas=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
 guide=np.full_like(atlas,[27,31,34])
 used=np.zeros((SIZE,SIZE),dtype=np.uint8)
@@ -165,7 +166,13 @@ def paint(ch):
     if k=='bolt': a-=np.where(X*X+Y*Y<1.65,62,0)
     if k=='pan': a+=np.where(((x+y)%6<1)|((x-y)%6<1),10,-2)
     if k=='lamp': a[:]=255
+    if k in ('mill','graphite','putty','alloy'):
+        a+=np.where(edge<.75,-13,0)
+        if k in ('mill','alloy'): a+=2*np.sin(y*2.35)
     rgb=np.stack([a,a,a],axis=-1)
+    if k in ('mill','graphite'): rgb+=np.array([-11,0,5])
+    if k=='putty': rgb+=np.array([4,2,-6])
+    if k=='alloy': rgb+=np.array([-3,0,2])
     if k in ('rail','direction'):
         rgb[:,:,0]-=5
         rgb[:,:,2]+=4

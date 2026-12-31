@@ -186,6 +186,16 @@ internal static class MotionPreview {
         Put(Part.Latch,1,0);
         Put(Part.Spanner,2,0,0);
         Shoot("Assembly-kit",new(4,3,8),new(1.5f,.5f,.5f),4.24f);
+        line=new WorkshopLine(new PonderAssembly());
+        Put(Part.Truss,0,0);
+        var upright=Put(Part.Steering,1,0);
+        Shoot("Vehicle-Outer",new(7,2,4),new(.891f,.514f,.562f),2.65f);
+        upright.Steer=.46f;
+        Shoot("Vehicle-Inboard",new(-4,2,8),new(.99f,.48f,.5f),2.79f);
+        Shoot("Vehicle-Lock",new(3,8,4),new(.78f,.64f,.5f),3.41f);
+        Shoot("Vehicle-Axle",new(1,2,9),new(.87f,.5f,.5f),2.6f);
+        Put(Part.Truss,2,0);
+        Shoot("Vehicle-Through",new(2,4,9),new(1.5f,.5f,.5f),3.78f);
         using var trace=new StreamWriter(Path.Combine(output,"platform-contact.csv"));
         PlatformPreview.Check(trace,(assembly,deck,name)=> {
             line=assembly;
@@ -337,7 +347,17 @@ internal static class MotionPreview {
         }
         Require(shutterClear>0 && fingerClear>0 && rollClear>0 && deepest is <-1.0625f and >-1.13f,"Bad end stop",360);
         Console.WriteLine($"PASS mobile 361 phases, shutter gap {shutterClear:F4}, finger gap {fingerClear:F4}, mill nip {rollClear:F4}, tine bottom {deepest:F4}.");
-        float fanGap=1,propGap=1,edgeGap=1,roadGap=0;
+        // Separating plane normal to the steering axis of the half-shaft. Check
+        // the complete seat, including its mounting bolts, against the rolling rim.
+        float Outermost(string name,Vector3 direction) {
+            var pose=parts.Single(p=>p.Name==name);
+            var vertices=WorkshopMeshes.Get(name).Vertices;
+            float limit=float.MinValue;
+            for (int i=0;i<vertices.Count;i++)
+                limit=Math.Max(limit,Vector3.Dot(direction,Vector3.Transform(vertices.Array[i].Position,pose.Matrix)));
+            return limit;
+        }
+        float fanGap=1,propGap=1,edgeGap=1,roadGap=0,hubGap=1;
         var units=new[]{Part.Steering,Part.Wheel,Part.Propeller,Part.Motor,Part.LiftFan}
             .Select(kind=>new Station(default,kind,0)).ToArray();
         foreach (var unit in units) {
@@ -352,7 +372,14 @@ internal static class MotionPreview {
                     var tire=Bounds("RoadTire");
                     roadGap=Math.Max(roadGap,tire.Min.Y);
                     edgeGap=Math.Min(edgeGap,.5f-Math.Max(tire.Max.Z,-tire.Min.Z));
-                    Require(Bounds("KingPin").Max.X>.28f && tire.Min.Y>=-.0001f,"Wheel separated or buried",k);
+                    var pin=Bounds("KingPin");
+                    var seat=unit.Kind==Part.Wheel ? "DriveMount" : "SteerMount";
+                    var mount=Bounds(seat);
+                    var axis=parts.Single(p=>p.Name=="KingPin").Matrix.Right;
+                    hubGap=Math.Min(hubGap,-Outermost(seat,-axis)-Outermost("RoadTire",axis));
+                    Require(tire.Min.Y>=-.0001f && pin.Min.X>0 && pin.Min.X<tire.Max.X &&
+                        pin.Max.X>mount.Min.X && mount.Max.X>=.4999f &&
+                        mount.Min.Z<-.41f && mount.Max.Z>.41f,"Wheel lost its frame or hub",k);
                 }
                 foreach (var pose in parts) {
                     var vertices=WorkshopMeshes.Get(pose.Name).Vertices;
@@ -370,8 +397,8 @@ internal static class MotionPreview {
                 }
             }
         }
-        Require(edgeGap>0 && roadGap<.006f && fanGap>.02f && propGap>.02f,"Running gear clearance",360);
-        Console.WriteLine($"PASS vehicle 361 phases, max tread gap {roadGap:F4}, edge {edgeGap:F4}, duct gaps {fanGap:F4}/{propGap:F4}.");
+        Require(hubGap>.01f && edgeGap>0 && roadGap<.006f && fanGap>.02f && propGap>.02f,"Running gear clearance",360);
+        Console.WriteLine($"PASS vehicle 361 phases, max tread gap {roadGap:F4}, edge {edgeGap:F4}, hub to bracket {hubGap:F4}, duct gaps {fanGap:F4}/{propGap:F4}.");
         var trolley=new Station(default,Part.RackDrive,0);
         var teeth=WorkshopMeshes.Get("RackPinion").Vertices;
         float baseGap=1,sideGap=1;

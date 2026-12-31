@@ -6,104 +6,128 @@ def radial_plate(name,axis,offset,blade,count,thickness,metal,cap):
         press(name,offset,axis,[(c*x-s*y,s*x+c*y) for x,y in blade],thickness,metal,(cap,cap))
 
 start('Helm')
-for y in (.069,.927):
-    casing('Step',(0,y,0),.963,.138,.96,'iron','grate',.037)
-for sign in (-1,1):
-    casing('Grab rail',(sign*.425,.602,0),.042,.042,.636,'stroke','stroke',.009)
-    for z in (-.284,.284): casing('Rail stud',(sign*.399,.601,z),.102,.063,.052,'iron','bolt',.01)
-    casing('Stanchion',(sign*.336,.5,0),.114,.724,.654,'petrol','zinc',.016)
-    for z in (-.27,.27):
-        casing('Reflector',(sign*.408,.72,z),.03,.185,.085,'stroke','stroke',.008)
-casing('Pilot console',(0,.528,0),.733,.554,.847,'enamel','steel',.036)
-casing('Sight panel',(0,.552,.435),.574,.344,.035,'iron','petrol',.008)
-for x in (-.364,.364):
-    casing('Nose marker',(x,.805,.416),.119,.09,.089,'iron','stroke',.015)
-for x in (-.159,.159):
-    lathe('Dial rim',(x,.55,.465),'Z',[(-.015,.108),(.015,.108)],'zinc',('iron','bolt'),12)
-    press('Gauge mark',(x,.588,.483),'Z',chamfer(.019,.096,.002),.009,'stroke',('stroke','stroke'))
-press('Heading',(0,.998,.015),'Y',[(-.216,.03),(0,.308),(.216,.03),(.085,.03),(.085,-.25),(-.085,-.25),(-.085,.03)],.004,'stroke',('stroke','stroke'))
-for x in (-.36,.36):
-    for z in (-.323,.323): fastener((x,.986,z))
+# A standing platform with a recessed step and a folded, louvred equipment door.
+casing('Sole',(0,.046,0),.958,.092,.963,'graphite','mill',.014)
+for x in (-.367,.367):
+    casing('Side web',(x,.501,-.025),.062,.823,.748,'mill','steel',.01)
+    casing('Step stay',(x,.225,.324),.064,.089,.341,'mill','alloy',.008)
+casing('Access step',(0,.257,.356),.775,.052,.268,'graphite','grate',.009)
+casing('Step nosing',(0,.245,.488),.739,.034,.02,'graphite','alloy',.004)
+casing('Instrument locker',(0,.552,-.074),.68,.675,.572,'putty','alloy',.018)
+press('Door gasket',(0,.598,.217),'Z',chamfer(.606,.455,.017),.021,'graphite',('iron','graphite'))
+press('Service hatch',(0,.598,.233),'Z',chamfer(.574,.424,.013),.019,'alloy',('mill','putty'))
+for y in (.531,.607,.683):
+    casing('Louvre',(0,y,.253),.401,.039,.031,'graphite','mill',.005)
+for side in (-1,1):
+    casing('Recessed handle',(side*.402,.501,-.065),.022,.085,.293,'iron','steel',.004)
+    casing('Handle rail',(side*.417,.501,-.065),.026,.028,.256,'alloy','zinc',.005)
+casing('Deck fold',(0,.931,0),.951,.09,.969,'graphite','grate',.018)
+press('Heading',(0,.979,.015),'Y',[(-.156,.054),(0,.294),(.156,.054),(.052,.054),(.052,-.251),(-.052,-.251),(-.052,.054)],.006,'stroke',('stroke','stroke'))
+for x in (-.399,.399):
+    for z in (-.39,.39): fastener((x,.979,z))
 
 start('Motor')
-casing('Cradle',(0,.087,0),.992,.174,.916,'iron','zinc',.031)
-casing('Motor case',(-.029,.505,0),.774,.711,.793,'petrol','vent',.046)
-for x in (-.303,.22):
-    casing('Cast end bell',(x,.504,0),.081,.758,.842,'steel','enamel',.016)
-for z in (-.275,-.137,0,.137,.275):
-    casing('Cooling rib',(-.036,.881,z),.579,.073,.067,'iron','zinc',.013)
+# A horizontal finned motor with two bolted feet, end bells and a junction box.
+for x in (-.254,.236):
+    casing('Mounting foot',(x,.043,0),.164,.086,.976,'graphite','mill',.009)
+    for z in (-.387,.387): fastener((x,.09,z))
+    press('Saddle',(x,0,0),'X',[(-.345,.076),(.345,.076),(.227,.329),(-.227,.329)],.102,'mill',('mill','mill'))
+lathe('Stator',(-.025,.5,0),'X',[(-.306,.321),(.307,.321)],'mill',('iron','iron'),20)
+radial_plate('Cooling fin','X',(-.025,.5,0),[(.316,-.013),(.369,-.013),(.369,.013),(.316,.013)],20,.568,'mill','alloy')
 for side in (-1,1):
-    lathe('Fan throat',(side*.401,.5,0),'X',[(-.047,.314),(.047,.314),(.047,.271),(-.047,.271)],['iron','steel','cast','steel'],sides=16,closed=True)
-lathe('Non-drive end',(-.435,.5,0),'X',[(-.012,.206),(.012,.206)],'steel',('fan','iron'))
+    lathe('End bell',(-.025+side*.312,.5,0),'X',[(-.043,.325),(-.027,.36),(.027,.36),(.043,.325)],
+          ['mill','alloy','mill'],('mill','mill'),20)
+lathe('Fan throat',(.404,.5,0),'X',[(-.086,.337),(.066,.337),(.066,.276),(-.086,.276)],
+      ['graphite','alloy','iron','mill'],sides=20,closed=True)
+lathe('Non-drive end',(-.401,.5,0),'X',[(-.066,.211),(-.025,.291),(.038,.291)],['mill','graphite'],('fan','iron'),20)
+casing('Terminal box',(-.056,.856,0),.379,.14,.437,'graphite','mill',.015)
+casing('Terminal lid',(-.056,.944,0),.406,.048,.47,'mill','alloy',.011)
+for x in (-.207,.094):
+    for z in (-.182,.182): fastener((x,.972,z))
 start('MotorFan')
-radial_plate('Fan blade','X',(0,0,0),[(.045,-.025),(.215,-.094),(.25,-.02),(.216,.032),(.042,.03)],7,.034,'steel','zinc')
-lathe('Fan boss',(0,0,0),'X',[(-.074,.072),(.035,.072)],'iron',('iron','bolt'))
+radial_plate('Fan blade','X',(0,0,0),[(.045,-.025),(.215,-.094),(.25,-.02),(.216,.032),(.042,.03)],7,.034,'graphite','mill')
+lathe('Fan boss',(0,0,0),'X',[(-.101,.073),(.035,.073)],'iron',('iron','alloy'))
 
 for name in ('Wheel','Steering'):
     start(name)
-    # The steering knuckle swivels inside a pair of spherical sockets.
-    for sign in (-1,1):
-        end=(sign*.402,.473,0)
-        lathe('Axle sleeve',end,'X',[(-.098,.119),(-.062,.139),(.062,.139),(.098,.119)],
-              ['steel','petrol' if name=='Steering' else 'iron','steel'],('bolt','bolt'),12)
-        lathe('Drive cup',(sign*.321,.473,0),'X',[(-.048,.086),(.048,.086)],'iron',('rim','rim'),10)
-        if name=='Steering':
-            press('Swivel seat',(sign*.317,.473,0),'X',chamfer(.392,.157,.038),.074,'iron',('steel','steel'))
-            casing('Steering rack',(sign*.417,.616,0),.139,.159,.458,'petrol','stroke',.018)
-            for z in (-.162,.162):
-                fastener((sign*.417,.698,z))
-            casing('Servo stripe',(sign*.417,.617,.228),.105,.097,.016,'iron','stroke',.004)
+    # Only the centre bearing is common to both hands. The outer face ends at the hub.
+    lathe('Centre bearing',(0,.471,0),'X',[(-.087,.062),(.087,.062)],'iron',('iron','iron'),16)
+
+# Local +X is the inboard end. Mirror by rotating the assembly for a right-hand wheel.
 start('KingPin')
-lathe('Live axle',(0,0,0),'X',[(-.334,.053),(.334,.053)],'machined',('bolt','bolt'))
+lathe('Half shaft',(0,0,0),'X',[(.103,.053),(.206,.053),(.206,.045),(.375,.045)],
+      ['graphite','steel','machined'],('iron','iron'),12)
+for name in ('DriveMount','SteerMount'):
+    start(name)
+    casing('Axle beam',(.466,0,0),.068,.15,.95,'graphite','mill',.009)
+    for z in (-.432,.432):
+        fastener((.43,0,z),'X')
+    if name=='DriveMount':
+        lathe('Axle boss',(0,0,0),'X',[(.274,.087),(.295,.111),(.395,.111),(.451,.147)],
+              ['alloy','graphite','mill'],('iron','mill'),12)
+    else:
+        press('Swivel housing',(.377,0,0),'X',chamfer(.414,.164,.038),.138,'mill',('graphite','mill'))
+        for y in (-.096,.096):
+            casing('Clevis arm',(.374,y,0),.158,.048,.412,'graphite','mill',.012)
+        casing('Inspection mark',(.374,.125,0),.117,.012,.306,'stroke','stroke',.004)
+        for z in (-.158,.158):
+            fastener((.374,.131,z))
+# A return on the beam for a frame on the end or above/below an axle.
+start('ReturnArm')
+casing('Bent end plate',(.472,0,.252),.054,.113,.496,'graphite','mill',.008)
 start('RoadTire')
-lathe('Road rubber',(0,0,0),'X',[(-.174,.257),(-.158,.386),(-.138,.444),(.138,.444),(.158,.386),(.174,.257)],
-      ['dark','rubber','knurl','rubber','dark','iron'],sides=24,closed=True)
-radial_plate('Tread bar','X',(0,0,0),[(.434,-.044),(.469,-.037),(.469,.037),(.434,.044)],24,.274,'dark','rubber')
-lathe('Deep steel rim',(0,0,0),'X',[(-.179,.26),(.179,.26),(.179,.217),(-.179,.217)],['iron','zinc','steel','zinc'],sides=16,closed=True)
-lathe('Hub',(0,0,0),'X',[(-.135,.216),(.135,.216)],'iron',('petrol','petrol'),16)
+lathe('Solid tyre',(0,0,0),'X',[(-.159,.26),(-.159,.395),(-.13,.448),(.13,.448),(.159,.395),(.159,.26)],
+      ['dark','rubber','knurl','rubber','dark','iron'],sides=28,closed=True)
+radial_plate('Tread block','X',(0,0,0),[(.439,-.046),(.469,-.04),(.469,.04),(.439,.046)],28,.257,'dark','rubber')
+lathe('Rim seat',(0,0,0),'X',[(-.162,.264),(.162,.264),(.162,.225),(-.162,.225)],
+      ['graphite','alloy','mill','alloy'],sides=20,closed=True)
+lathe('Pressed wheel disc',(0,0,0),'X',[(-.126,.128),(-.095,.192),(-.095,.228),(.095,.228),(.095,.192),(.126,.128)],
+      ['alloy','mill','graphite','mill','alloy'],('alloy','alloy'),20)
 for sign in (-1,1):
-    radial_plate('Wheel spoke','X',(sign*.144,0,0),[(.071,-.031),(.208,-.036),(.208,.036),(.071,.031)],6,.025,'iron','zinc')
-    lathe('Flange',(sign*.163,0,0),'X',[(-.024,.094),(.024,.094)],'iron',('stroke','stroke'),10)
+    lathe('Dust cap',(sign*.131,0,0),'X',[(-.029,.068),(.029,.068)],'graphite',('mill','mill'),12)
+    for i in range(6):
+        a=pi*i/3
+        lathe('Wheel nut',(sign*.134,.102*math.cos(a),.102*math.sin(a)),'X',[(-.013,.018),(.013,.018)],'iron',('iron','iron'),6)
+
+# An orange retaining ring remains visible from the outboard side even when the
+# steering link is hidden behind the tyre. Keep the grease cap and nuts steel.
+start('SteerRing')
+for sign in (-1,1):
+    lathe('Retaining ring',(sign*.134,0,0),'X',[(-.01,.086),(.01,.086),(.01,.065),(-.01,.065)],
+          ['mill','stroke','graphite','stroke'],sides=16,closed=True)
 
 start('Pontoon')
-for sign in (-1,1):
-    press('Socket',(sign*.476,.5,0),'X',chamfer(.32,.218,.02),.048,'iron',('bolt','bolt'))
-
-sweep('Hull',(0,.416,0),'Z',chamfer(.913,.724,.161),[(-.498,.62),(-.297,1),(.31,1),(.497,.55)],
-      ['steel','enamel','steel'],('petrol','petrol'))
-for z in (-.254,.254):
-    press('Girth band',(0,.416,z),'Z',chamfer(.94,.761,.167),.077,'petrol',('iron','iron'))
-casing('Flotation rail',(0,.81,0),.852,.123,.765,'petrol','grate',.023)
-for z in (-.258,.258):
-    casing('Retaining strap',(0,.881,z),.823,.027,.078,'iron','steel',.006)
-    for x in (-.31,.31): fastener((x,.892,z))
-lathe('Fill plug',(0,.885,0),'Y',[(-.015,.1),(.024,.1)],'iron',('steel','bolt'),8)
-for sign in (-1,1):
-    casing('Gunwale',(sign*.418,.787,0),.154,.115,.779,'stroke','stroke',.014)
-    for z in (-.25,.25): fastener((sign*.418,.843,z))
+sweep('Welded float',(0,.425,0),'Z',chamfer(.875,.735,.192),[(-.497,.74),(-.328,1),(.203,1),(.414,.795),(.498,.552)],
+      ['alloy','putty','alloy','alloy'],('alloy','alloy'))
+for z in (-.272,.153):
+    press('Steel strap',(0,.425,z),'Z',chamfer(.901,.759,.2),.054,'graphite',('mill','mill'))
+    casing('Saddle',(0,.815,z),.672,.047,.073,'mill','alloy',.008)
+    for x in (-.283,.283): fastener((x,.843,z))
+lathe('Fill plug',(0,.797,-.043),'Y',[(-.014,.071),(.017,.071)],'graphite',('alloy','bolt'),8)
+start('SideRail')
+casing('Outrigger',(.466,0,0),.068,.122,.957,'graphite','mill',.008)
+for z in (-.116,.116):
+    casing('Bracket',(.452,0,z),.081,.115,.069,'mill','steel',.008)
 
 for name,axis in (('Propeller','Z'),('LiftFan','Y')):
     start(name)
     at=(0,.5,0)
-    lathe('Duct',at,axis,[(-.192,.439),(-.154,.475),(.155,.475),(.192,.439),(.192,.397),(-.192,.397)],
-          ['steel','petrol','steel','enamel','iron','enamel'],sides=24,closed=True)
-    for sign in (-1,1):
-        casing('Cross bearers',(sign*.464,.5,0),.072,.172,.267,'iron','steel',.016)
+    lathe('Duct',at,axis,[(-.166,.443),(-.146,.461),(.146,.461),(.166,.443),(.166,.397),(-.166,.397)],
+          ['alloy','mill','alloy','putty','graphite','putty'],sides=24,closed=True)
     if axis=='Z':
-        lathe('Input shaft',(0,.5,.326),'Z',[(-.173,.126),(-.043,.126),(-.043,.08),(.112,.08),(.112,.132),(.174,.132)],
-              ['iron','steel','machined','iron','petrol'],('bolt','bolt'),12)
-        casing('Motor strut',(0,.5,.151),.103,.856,.071,'steel','iron',.009)
+        casing('Transom rail',(0,.5,.463),.959,.123,.074,'graphite','mill',.008)
+        lathe('Input shaft',(0,.5,.326),'Z',[(-.19,.117),(-.043,.117),(-.043,.075),(.09,.075),(.09,.111),(.128,.111)],
+              ['iron','steel','machined','iron','mill'],('bolt','bolt'),12)
+        casing('Motor strut',(0,.5,.136),.092,.856,.05,'mill','iron',.009)
         for sign in (-1,1):
-            casing('Rudder hinge',(0,.5+sign*.376,-.214),.107,.092,.213,'iron','zinc',.012)
+            casing('Rudder hinge',(0,.5+sign*.376,-.222),.101,.083,.209,'graphite','alloy',.01)
     else:
-        casing('Strut',(0,.35,0),.096,.076,.852,'steel','iron',.009)
-        casing('Strut',(0,.351,0),.855,.078,.096,'steel','iron',.009)
+        casing('Strut',(0,.37,0),.083,.055,.852,'mill','graphite',.009)
+        casing('Strut',(0,.371,0),.855,.056,.083,'mill','graphite',.009)
     start('Screw' if axis=='Z' else 'Impeller')
     radial_plate('Swept blade',axis,(0,0,0),[(.065,-.035),(.277,-.14),(.345,-.094),(.365,-.008),(.259,.023),(.074,.038)],
-                 4 if axis=='Z' else 6,.048,'steel','zinc')
-    radial_plate('Blade tip',axis,(0,0,0),[(.303,-.108),(.344,-.088),(.362,-.013),(.312,-.004)],
-                 4 if axis=='Z' else 6,.052,'stroke','stroke')
-    lathe('Spinner',(0,0,0),axis,[(-.144,.081),(-.093,.113),(.092,.113),(.145,.077)],['steel','iron','steel'],('stroke','stroke'),12)
+                 4 if axis=='Z' else 6,.048,'mill','alloy')
+    lathe('Spinner',(0,0,0),axis,[(-.144,.075),(-.093,.106),(.092,.106),(.145,.075)],['mill','graphite','mill'],('alloy','alloy'),12)
 start('Rudder')
 lathe('Pivot',(0,0,0),'Y',[(-.374,.034),(.374,.034)],'machined',('bolt','bolt'))
-press('Vane',(0,0,-.057),'X',chamfer(.181,.59,.042),.066,'petrol',('stroke','stroke'))
+press('Vane',(0,0,-.057),'X',chamfer(.181,.59,.042),.066,'graphite',('stroke','stroke'))

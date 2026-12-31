@@ -1,8 +1,8 @@
 {
   "density": 64,
   "atlas": 2048,
-  "charts": 7401,
-  "closed_parts": 881,
+  "charts": 7314,
+  "closed_parts": 883,
   "groups": {
     "Drive": {
       "objects": 4,
@@ -385,12 +385,12 @@
       "faces": 68
     },
     "Truss": {
-      "objects": 22,
-      "faces": 440
+      "objects": 12,
+      "faces": 240
     },
     "Latch": {
-      "objects": 8,
-      "faces": 196
+      "objects": 10,
+      "faces": 236
     },
     "JawOpen": {
       "objects": 6,
@@ -413,8 +413,8 @@
       "faces": 332
     },
     "IndexFlange": {
-      "objects": 10,
-      "faces": 344
+      "objects": 11,
+      "faces": 364
     },
     "Rack": {
       "objects": 15,
@@ -489,8 +489,8 @@
       "faces": 56
     },
     "PistonFace": {
-      "objects": 1,
-      "faces": 44
+      "objects": 2,
+      "faces": 64
     },
     "Carrier": {
       "objects": 11,
@@ -565,60 +565,80 @@
       "faces": 62
     },
     "Helm": {
-      "objects": 27,
-      "faces": 537
+      "objects": 23,
+      "faces": 433
     },
     "Motor": {
-      "objects": 12,
-      "faces": 340
+      "objects": 39,
+      "faces": 728
     },
     "MotorFan": {
       "objects": 8,
       "faces": 109
     },
     "Wheel": {
-      "objects": 4,
-      "faces": 164
+      "objects": 1,
+      "faces": 44
     },
     "Steering": {
-      "objects": 14,
-      "faces": 340
+      "objects": 1,
+      "faces": 44
     },
     "KingPin": {
       "objects": 1,
-      "faces": 32
+      "faces": 56
+    },
+    "DriveMount": {
+      "objects": 4,
+      "faces": 104
+    },
+    "SteerMount": {
+      "objects": 9,
+      "faces": 156
+    },
+    "ReturnArm": {
+      "objects": 1,
+      "faces": 20
     },
     "RoadTire": {
-      "objects": 41,
-      "faces": 520
+      "objects": 45,
+      "faces": 784
+    },
+    "SteerRing": {
+      "objects": 2,
+      "faces": 128
     },
     "Pontoon": {
-      "objects": 19,
-      "faces": 348
+      "objects": 10,
+      "faces": 200
+    },
+    "SideRail": {
+      "objects": 3,
+      "faces": 60
     },
     "Propeller": {
-      "objects": 7,
-      "faces": 324
+      "objects": 6,
+      "faces": 304
     },
     "Screw": {
-      "objects": 9,
-      "faces": 136
+      "objects": 5,
+      "faces": 112
     },
     "LiftFan": {
-      "objects": 5,
-      "faces": 224
+      "objects": 3,
+      "faces": 184
     },
     "Impeller": {
-      "objects": 13,
-      "faces": 176
+      "objects": 7,
+      "faces": 140
     },
     "Rudder": {
       "objects": 2,
       "faces": 52
     }
   },
-  "polygons": 14749,
-  "max_relative_uv_error": 0.0003555,
+  "polygons": 15007,
+  "max_relative_uv_error": 0.0003834,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0
 }

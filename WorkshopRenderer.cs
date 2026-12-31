@@ -59,12 +59,12 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         }
         foreach (var module in body.Grid.Modules) {
             var matrix=module.Frame.Basis*Matrix.CreateTranslation(new Vector3(module.Position)-.5f*Vector3.UnitY)*root;
-            DrawMoving(batch,module,line,matrix,env,poses);
+            DrawMoving(batch,module,line,matrix,env,poses,body.Grid);
         }
     }
 
     internal static void DrawMoving(PrimitivesRenderer3D batch, Station s, WorkshopLine line, Matrix world,
-        DrawBlockEnvironmentData env, List<Pose> poses) {
+        DrawBlockEnvironmentData env, List<Pose> poses, VehicleGrid? vehicle = null) {
         float height = 0;
         // Start lifting as the leading edge approaches the follower. The latch senses the
         // pass independently, so a passing plate cannot trip a jam-only probe.
@@ -77,7 +77,7 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         float radius = stock is { Busy: true, Kind: Part.Roller or Part.Feeder or Part.Fixture } ? StockRadius(stock.Value) : .114f;
         if (s is { Kind: Part.Fixture, Die: Part.Platen, Busy: true } && line.ToolAt(s.Position) is { } press)
             radius *= Spread(s, Compression(s,press,StockDimensions(s.Value).Height));
-        Motion.PoseParts(s, line, poses, height, radius);
+        Motion.PoseParts(s, line, poses, height, radius, vehicle);
         foreach (Pose part in poses) {
             Matrix matrix = part.Matrix * world;
             BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, part.SurfacePhase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);

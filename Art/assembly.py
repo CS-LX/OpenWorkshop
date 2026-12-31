@@ -1,21 +1,21 @@
-# Load frame. The four side openings have a central saddle for a clamping shoe.
+# Hollow welded square sections. Put the spanning shoe on the mating part,
+# leaving unused faces open even when several frames form a longer chassis.
 start('Truss')
-for y in (.077,.923):
-    casing('Perimeter plate',(0,y,0),.997,.154,.997,'cast','grate' if y>.5 else 'steel')
-for x in (-.426,.426):
-    for z in (-.426,.426):
-        casing('Square post',(x,.5,z),.137,.708,.137,'steel','zinc',.014)
-        for y in (.194,.806):
-            casing('Post collar',(x,y,z),.146,.084,.146,'petrol','iron',.012)
-for side in (-1,1):
-    for axis in ('Z','X'):
-        at=(0,.5,side*.434) if axis=='Z' else (side*.434,.5,0)
-        press('Cross member',at,axis,chamfer(.758,.131,.013),.103,'cast',('satin','satin'))
-        press('Centre saddle',at,axis,chamfer(.241,.207,.032),.131,'iron',('bolt','bolt'))
+rail=.09
+reach=(1-rail)/2
+for y in (rail/2,1-rail/2):
+    for side in (-reach,reach):
+        press('Longitudinal',(side,y,0),'Z',chamfer(rail,rail,.006),1,'mill',('mill','mill'))
+        press('End rail',(0,y,side),'X',chamfer(rail,rail,.006),1-2*rail,'mill',('mill','mill'))
+for x in (-reach,reach):
+    for z in (-reach,reach):
+        press('Upright',(x,.5,z),'Y',chamfer(rail,rail,.006),1-2*rail,'mill',('mill','mill'))
 
 # The socket bolts to local -Y. The jaws face +Y, with broad exposed handles
 # so a locked shoe also reads when viewed from the side or upside down.
 start('Latch')
+for z in (-.291,.291):
+    casing('Bridge foot',(0,.032,z),.969,.064,.106,'mill','steel',.008)
 casing('Backing plate',(0,.053,0),.738,.106,.738,'cast','zinc')
 for x in (-.291,.291):
     for z in (-.291,.291):

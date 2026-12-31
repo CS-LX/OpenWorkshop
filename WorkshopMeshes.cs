@@ -116,6 +116,9 @@ internal static class WorkshopMeshes {
                 moving.TransformPositions(pose.Matrix);
                 icon.AppendBlockMesh(moving);
             }
+            // Present the hub, rudder and float in inventory. Keep the mounting rail behind them.
+            if (kind is Part.Wheel or Part.Steering or Part.Propeller or Part.Pontoon or Part.LiftFan)
+                icon.TransformPositions(Matrix.CreateRotationY(MathF.PI));
             float origin = kind.IsTable() ? .265f : kind.IsBar() ? Layout.AxisHeight : .43f;
             if (kind==Part.Tiller) icon.TransformPositions(Matrix.CreateTranslation(0,.06f,-.21f)*Matrix.CreateScale(.58f));
             else if (kind is Part.StampHead or Part.CrushHead) icon.TransformPositions(Matrix.CreateTranslation(0,-.5f,-.36f)*Matrix.CreateScale(.81f));
@@ -132,7 +135,44 @@ internal static class WorkshopMeshes {
 internal readonly record struct Pose(string Name, Matrix Matrix, float SurfacePhase = 0);
 internal static class Motion {
     static Matrix Move(float x, float y, float z) => Matrix.CreateTranslation(x, y, z);
-    public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts, float stockHeight = 0, float stockRadius = .114f) {
+
+    // Parked modules use terrain coordinates. A launched vehicle owns a rotated local grid.
+    // Never infer an inboard end from the driver's position or from nearby scenery.
+    static void AddMounts(Station s, WorkshopLine? line, VehicleGrid? vehicle, List<Pose> parts) {
+        bool FrameAt(Point3 offset) {
+            var p=s.Position+offset;
+            return vehicle!=null ? StructureAssembly.Is(vehicle.At(p),Part.Truss) : line?.At(p)?.Kind==Part.Truss;
+        }
+        bool wheel=s.Kind is Part.Wheel or Part.Steering;
+        var right=Layout.Steps[(s.Face+1)&3];
+        bool positive=line==null && vehicle==null || FrameAt(right); // one inboard end in inventory
+        bool negative=FrameAt(-right);
+        if (!positive && !negative) {
+            // The assembly also accepts a frame at the end of the beam or overhead.
+            // Carry one side of the hub on a bent bracket outside the tyre sweep.
+            var front=Layout.Steps[s.Face];
+            float angle;
+            if (FrameAt(front)) angle=0;
+            else if (FrameAt(-front)) angle=MathF.PI;
+            else if (FrameAt(Point3.UnitY)) angle=-MathF.PI/2;
+            else if (FrameAt(-Point3.UnitY)) angle=MathF.PI/2;
+            else return;
+            parts.Add(new("ReturnArm",Matrix.CreateRotationX(angle)*Move(0,.5f,0)));
+            positive=true;
+        }
+        for (int side=0;side<2;side++) {
+            if (side==0 ? !positive : !negative) continue;
+            var handed=side==0 ? Matrix.Identity : Matrix.CreateRotationY(MathF.PI);
+            if (wheel) {
+                var seat=handed*Move(0,VehicleBody.TireRadius,0);
+                parts.Add(new(s.Kind==Part.Steering ? "SteerMount" : "DriveMount",seat));
+                parts.Add(new("KingPin",Matrix.CreateRotationY(s.Steer)*seat));
+            } else parts.Add(new("SideRail",handed*Move(0,.5f,0)));
+        }
+    }
+
+    public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts, float stockHeight = 0,
+        float stockRadius = .114f, VehicleGrid? vehicle = null) {
         parts.Clear();
         if (s.Kind.IsControl()) {
             ControlParts(s, line == null, parts, stockHeight);
@@ -143,11 +183,15 @@ internal static class Motion {
             case Part.Wheel:
             case Part.Steering:
                 var hub=Matrix.CreateRotationY(s.Steer)*Move(0,VehicleBody.TireRadius,0);
-                parts.Add(new("RoadTire",Matrix.CreateRotationX(a)*hub));
-                parts.Add(new("KingPin",hub));
+                var rim=Matrix.CreateRotationX(a)*hub;
+                parts.Add(new("RoadTire",rim));
+                if (s.Kind==Part.Steering) parts.Add(new("SteerRing",rim));
+                AddMounts(s,line,vehicle,parts);
                 return;
+            case Part.Pontoon:
             case Part.LiftFan:
-                parts.Add(new("Impeller",Matrix.CreateRotationY(a)*Move(0,.5f,0)));
+                AddMounts(s,line,vehicle,parts);
+                if (s.Kind==Part.LiftFan) parts.Add(new("Impeller",Matrix.CreateRotationY(a)*Move(0,.5f,0)));
                 return;
             case Part.Propeller:
                 parts.Add(new("Screw",Matrix.CreateRotationZ(a)*Move(0,.5f,0)));
@@ -187,6 +231,7 @@ internal static class Motion {
                 parts.Add(new("HoeDrop",Matrix.CreateScale(1,hoeLength,1)*Move(0,.7f,.1f+hoeSpan)));
                 parts.Add(new("Tines",Matrix.CreateRotationX(.36f*MathF.Sin(a))*Move(0,.7f-hoeLength,.1f+hoeSpan)));
                 return;
+            case Part.Helm:
             case Part.Truss:
             case Part.Latch:
             case Part.Spanner:

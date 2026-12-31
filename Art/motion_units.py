@@ -26,6 +26,7 @@ for name in ('Turntable','Hinge'):
             fastener((x,.547,.176),'X')
         casing('Fixed index',(0,.817,.235),.077,.047,.093,'stroke','stroke')
 start('IndexFlange')
+casing('Turntable rail',(0,-.028,0),.962,.056,.134,'iron','steel',.008)
 lathe('Output platter',(0,0,0),'Y',[(-.204,.26),(-.14,.26),(-.14,.424),(-.044,.424),(-.023,.365),(0,.365)],['steel','machined','petrol','steel','zinc'],('iron','grate'),24)
 for i in range(8):
     angle=i*pi/4
@@ -99,7 +100,7 @@ start('WireRope')
 lathe('Braided cable',(0,0,0),'Z',[(0,.029),(1,.029)],'wire',('iron','iron'),8)
 start('Clevis')
 lathe('Swage',(0,0,0),'Y',[(.008,.129),(.069,.129),(.114,.068),(.224,.068)],['steel','stroke','petrol'],('iron','rim'),10)
-casing('Lifting eye',(0,.023,0),.48,.046,.395,'iron','zinc',.008)
+casing('Lifting bridge',(0,.023,0),.962,.046,.155,'iron','zinc',.008)
 
 start('Piston')
 skid()
@@ -113,4 +114,5 @@ for i in range(7):
     r=.299-i*.034
     lathe('Nested tube',(0,0,0),'Z',[(-.946,r),(-.067,r),(-.067,r+.016),(0,r+.016)],['machined' if i%2==0 else 'steel','iron','petrol'],('cast','rim'),12)
 start('PistonFace')
+casing('Thrust bridge',(0,0,-.029),.962,.132,.058,'mill','steel',.008)
 lathe('Push pad',(0,0,0),'Z',[(-.095,.112),(-.047,.237),(0,.237)],['steel','stroke'],('iron','grate'),12)
