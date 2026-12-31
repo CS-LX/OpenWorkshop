@@ -1,8 +1,8 @@
 {
   "density": 64,
   "atlas": 1024,
-  "charts": 2209,
-  "closed_parts": 198,
+  "charts": 2396,
+  "closed_parts": 219,
   "groups": {
     "Drive": {
       "objects": 4,
@@ -51,6 +51,10 @@
     "TableBearing": {
       "objects": 1,
       "faces": 14
+    },
+    "OverheadBearing": {
+      "objects": 5,
+      "faces": 136
     },
     "TableStub": {
       "objects": 1,
@@ -101,8 +105,8 @@
       "faces": 341
     },
     "Feeder": {
-      "objects": 11,
-      "faces": 262
+      "objects": 13,
+      "faces": 302
     },
     "Pinch": {
       "objects": 1,
@@ -133,20 +137,20 @@
       "faces": 474
     },
     "Gate": {
-      "objects": 2,
-      "faces": 90
+      "objects": 3,
+      "faces": 116
     },
     "Branch": {
       "objects": 1,
       "faces": 20
     },
     "Ram": {
-      "objects": 7,
-      "faces": 460
+      "objects": 11,
+      "faces": 564
     },
     "Cam": {
-      "objects": 6,
-      "faces": 304
+      "objects": 7,
+      "faces": 336
     },
     "Link": {
       "objects": 3,
@@ -154,15 +158,23 @@
     },
     "Slide": {
       "objects": 6,
-      "faces": 172
+      "faces": 166
     },
     "Press": {
       "objects": 3,
       "faces": 115
     },
+    "ShuttleGuide": {
+      "objects": 2,
+      "faces": 144
+    },
+    "ShuttleSleeve": {
+      "objects": 2,
+      "faces": 144
+    },
     "Shuttle": {
       "objects": 3,
-      "faces": 108
+      "faces": 148
     },
     "Signal": {
       "objects": 1,
@@ -181,8 +193,8 @@
       "faces": 102
     },
     "Stop": {
-      "objects": 5,
-      "faces": 107
+      "objects": 6,
+      "faces": 127
     },
     "Gantry": {
       "objects": 2,
@@ -190,15 +202,23 @@
     },
     "Blade": {
       "objects": 2,
-      "faces": 86
+      "faces": 66
+    },
+    "StopSleeve": {
+      "objects": 1,
+      "faces": 46
+    },
+    "StopGuide": {
+      "objects": 1,
+      "faces": 36
     },
     "Fork": {
       "objects": 6,
       "faces": 196
     },
     "Yoke": {
-      "objects": 4,
-      "faces": 95
+      "objects": 5,
+      "faces": 131
     },
     "Cable": {
       "objects": 1,
@@ -225,7 +245,7 @@
       "faces": 84
     }
   },
-  "polygons": 5256,
+  "polygons": 5820,
   "max_relative_uv_error": 0.0001117,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0

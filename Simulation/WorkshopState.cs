@@ -27,6 +27,7 @@ internal static class WorkshopState {
             }
             if (s.Kind.IsControl()) {
                 data.SetValue("Reverse", s.Reversed);
+                if (s.Kind == Part.Stop) data.SetValue("BladeDrop", s.BladeDrop);
                 data.SetValue("Pull", s.Pull);
                 data.SetValue("Dwell", s.Dwell);
                 data.SetValue("Follower", s.Feeler);
@@ -69,6 +70,7 @@ internal static class WorkshopState {
                     ? (Coupling)Math.Clamp(data.GetValue("Coupling", (int)Coupling.Distributor), 0, (int)Coupling.Neutral)
                     : Coupling.Straight,
                 Reversed = data.GetValue("Reverse", false),
+                BladeDrop = Math.Clamp(data.GetValue("BladeDrop", 0f), 0, 1),
                 Pull = Math.Clamp(data.GetValue("Pull", 0f), 0, 1),
                 Feeler = Math.Clamp(data.GetValue("Follower", 0f), 0, 1),
                 Dwell = Math.Clamp(data.GetValue("Dwell", 0), 0, Interlocks.Delay),

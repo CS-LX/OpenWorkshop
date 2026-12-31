@@ -54,7 +54,7 @@ report['polygons']=total_faces
 report['max_relative_uv_error']=round(max_error,7)
 report['nonmanifold_edges']=0
 report['overlapping_chart_bounds']=0
-(ART/'verification.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
+(ART/'verification.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8',newline='\n')
 print('WORKSHOP',len(groups),'groups,',len(pieces),'closed components,',total_faces,'faces,',len(islands),'charts, atlas',SIZE,'UV error',max_error)
 # Assemble an editable, animated fitting layout. Linked repeats share the same UV map and geometry.
 scene.frame_end=61
@@ -90,7 +90,7 @@ def fit(name,fn):
         obj.keyframe_insert(data_path='rotation_quaternion',frame=i+1)
 def rx(a): return Matrix.Rotation(a,4,'X')
 def rz(a): return Matrix.Rotation(a,4,'Y')
-def stroke(a): return (5-math.cos(a)-math.sqrt(15+math.cos(a)**2))/2
+def stroke(a): return (math.sqrt(15+math.cos(a)**2)-3-math.cos(a))/2
 for x,z,r in ((-2,-1,1),(2,-2,1),(4,-2,1)):
     base=pose(x,0,z,r*pi/2)
     fit('Drive',base)
@@ -99,12 +99,15 @@ for x,z,r in ((-2,-1,1),(2,-2,1),(4,-2,1)):
 for x,z,r,tool in ((-1,0,1,'Press'),(2,-1,0,'Press'),(4,-1,0,'Shuttle')):
     base=pose(x,0,z,r*pi/2)
     fit('Ram',base)
-    fit('Signal',base@pose(.226,.962,-.19))
+    fit('Signal',base@pose(.226,.962,-.306))
     fit('Cam',lambda a:base@pose(0,.79,0)@rx(a))
     fit('Link',lambda a:base@pose(0,.79+.135*math.cos(a),.135*math.sin(a))@rx(math.asin(.25*math.sin(a))))
     fit('Slide',lambda a:base@pose(0,-.27*stroke(a)))
     if tool=='Press': fit(tool,lambda a:base@pose(0,-.27*stroke(a)))
-    else: fit(tool,lambda a:base@pose(0,0,.42+.82*stroke(a)))
+    else:
+        fit('ShuttleGuide',base)
+        fit('ShuttleSleeve',lambda a:base@pose(0,0,.41*stroke(a)))
+        fit(tool,lambda a:base@pose(0,0,.42+.82*stroke(a)))
 for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt',0,2,0),('Belt',0,3,0),('Belt',0,4,0),
                    ('Roller',-1,1,3),('Breaker',2,0,1),('Roller',3,0,1),('Roller',4,0,1),('Roller',4,1,0)]:
     base=pose(x,0,z,r*pi/2)
@@ -123,12 +126,12 @@ for name,x,z,r in [('Feeder',0,-1,0),('Platen',0,0,0),('Junction',0,1,0),('Belt'
     for j in range(-2,3):
         if name in ('Feeder','Belt'): continue
         if abs(j)<2 and name in ('Platen','Breaker','Junction'): continue
-        fit('Drum',lambda a:base@pose(0,.385,j*.195)@rx(a*2+j*.9))
+        fit('Drum',lambda a:base@pose(0,.385,j*.195)@rx(a*2.6+j*.9))
     if name=='Feeder':
-        for sign in (-1,1): fit('Pinch',lambda a:base@pose(.219*sign,.554,-.254,sign*a*2))
+        for sign in (-1,1): fit('Pinch',lambda a:base@pose(.215*sign,.554,-.254,sign*a*3.5))
     if name=='Junction':
         fit('Gate',lambda a:base@pose(0,.432,0,-stroke(a)*pi/2))
-        fit('Branch',base@pose(0,.467,0,-pi/2))
+        fit('Branch',base@pose(0,.456,0,-pi/2))
 for x,z,r,mode in [(-2,0,0,'Manifold'),(1,3,pi/2,'Planetary'),(2,3,pi/2,'Spider')]:
     fit('Shaft',pose(x,0,z,r))
     base=pose(x,AXIS,z,r)
@@ -161,6 +164,8 @@ for x,name,rotor in [(5,'Flywheel','Rotor'),(6,'Outlet','OutputKey')]:
     if name=='Flywheel': fit('Axle',lambda a:pose(x,AXIS,3,pi/2)@rz(-a))
 # Side take-off on the outward rail of the last conveyor.
 seat=pose(0,AXIS,4,pi/2)
+fit('OverheadBearing',pose(0,0,3))
+fit('TableStub',lambda a:pose(0,.5,3)@rx(-pi/2)@rz(-a))
 fit('TableBearing',seat)
 fit('TableStub',lambda a:seat@rz(-a))
 # Control samples are assembled in a separate aisle. Scrub one turn to inspect both end stops.
@@ -176,10 +181,12 @@ for x,name in enumerate(('Probe','Cable','Fork','Stop')):
             socket=base@pose(0,.5,0,rot)
             fit('Sheath',socket)
             fit('FerruleSlide',lambda a:socket@pose(0,0,.187-.063*stroke(a)))
-    if name=='Fork': fit('Yoke',lambda a:base@pose(.072+.047*stroke(a),.5,0))
+    if name=='Fork': fit('Yoke',lambda a:base@pose(.078+.041*stroke(a),.5,0))
     if name=='Stop':
-        fit('Gantry',base@pose(.173,0,0))
-        fit('Blade',lambda a:base@pose(.173,.8-.34*stroke(a),.98))
+        fit('Gantry',base@pose(.274,.06,0))
+        fit('Blade',lambda a:base@pose(.274,.768-.306*stroke(a),.98))
+        fit('StopSleeve',lambda a:base@pose(.274,.821-.206*stroke(a),.98))
+        fit('StopGuide',lambda a:base@pose(.274,.821-.103*stroke(a),.98))
 fit('Pushrod',pose(5.4,0,6))
 fit('Plunger',lambda a:pose(5.4,.5,6+.096*(stroke(a)-.5)))
 assert placed==set(groups)

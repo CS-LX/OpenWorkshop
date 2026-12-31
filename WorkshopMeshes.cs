@@ -117,7 +117,7 @@ internal static class WorkshopMeshes {
 internal readonly record struct Pose(string Name, Matrix Matrix, float SurfacePhase = 0);
 internal static class Motion {
     static Matrix Move(float x, float y, float z) => Matrix.CreateTranslation(x, y, z);
-    public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts, float stockHeight = .114f) {
+    public static void PoseParts(Station s, WorkshopLine? line, List<Pose> parts, float stockHeight = 0, float stockRadius = .114f) {
         parts.Clear();
         if (s.Kind.IsControl()) {
             ControlParts(s, line == null, parts, stockHeight);
@@ -154,7 +154,7 @@ internal static class Motion {
                 }
                 parts.Add(new("BearingPair",Matrix.Identity));
                 float spin = Spin(s.Face)*MathF.Tau;
-                float gap = s.Coupling == Coupling.Neutral ? .047f : 0;
+                float gap = s.Coupling == Coupling.Neutral ? Layout.JawTravel : 0;
                 Matrix input = Matrix.CreateRotationZ(spin * s.Phase);
                 Matrix output = Matrix.CreateRotationZ(spin * s.OutputPhase);
                 parts.Add(new("Jaw", input * Move(0, Layout.AxisHeight, -gap)));
@@ -165,16 +165,27 @@ internal static class Motion {
                 break;
             case Part.Ram:
                 // Eccentric pin drives a rigid .54 block link. Its lower bearing follows the slide.
-                float offset = .135f * MathF.Sin(a);
+                float offset = Layout.CrankRadius * MathF.Sin(a);
                 parts.Add(new("Cam", Matrix.CreateRotationX(a) * Move(0, .79f, 0)));
-                parts.Add(new("Link", Matrix.CreateRotationX(MathF.Asin(offset / .54f)) *
-                    Move(0, .79f + .135f * MathF.Cos(a), offset)));
-                Matrix slide = Move(0, -.27f * s.Extension, 0);
+                parts.Add(new("Link", Matrix.CreateRotationX(MathF.Asin(offset / Layout.LinkLength)) *
+                    Move(0, .79f + Layout.CrankRadius * MathF.Cos(a), offset)));
+                Matrix slide = Move(0, -Layout.RamTravel * s.Extension, 0);
                 parts.Add(new("Slide", slide));
                 var bed = line?.At(s.Forward);
                 if (bed != null && line!.ToolAt(bed.Position) == s && !line.Conflicted(bed.Position)) {
                     if (bed.Kind.IsDie()) parts.Add(new("Press", slide));
-                    if (bed.Kind == Part.Roller) parts.Add(new("Shuttle", Move(0, 0, .42f + .82f * s.Extension)));
+                    if (bed.Kind == Part.Roller) {
+                        // Split the stroke between two telescoping stages. Keep the shoe on the
+                        // trailing face even for a broad plate, without moving the fixed cylinder.
+                        float stroke = bed is { Busy: true, Travel: 0, Released: false }
+                            ? Math.Min(.5f, s.Extension) : s.Extension;
+                        float reach = Layout.ShuttleTravel * stroke;
+                        float inset = Math.Max(0, stockRadius - .121f);
+                        reach -= inset * Math.Min(1, 2 * stroke);
+                        parts.Add(new("ShuttleGuide", Matrix.Identity));
+                        parts.Add(new("ShuttleSleeve", Move(0, 0, .5f * reach)));
+                        parts.Add(new("Shuttle", Move(0, 0, .42f + reach)));
+                    }
                 }
                 break;
             default:
@@ -182,28 +193,31 @@ internal static class Motion {
                 else if (s.Kind == Part.Feeder) parts.Add(new("RubberBelt", Matrix.Identity, s.Phase));
                 else for (int j = -2; j <= 2; j++) {
                     if (Math.Abs(j) < 2 && (s.Kind.IsDie() || s.Kind == Part.Junction)) continue;
-                    parts.Add(new("Drum", Matrix.CreateRotationX(2 * a + j * .9f) * Move(0, .385f, .195f * j)));
+                    parts.Add(new("Drum", Matrix.CreateRotationX(2.6f * s.Turns * MathF.Tau + j * .9f) * Move(0, .385f, .195f * j)));
                 }
                 if (s.Kind == Part.Feeder) {
+                    float opening = Math.Max(.114f, stockRadius) + .101f;
                     for (int sign = -1; sign <= 1; sign += 2)
-                        parts.Add(new("Pinch", Matrix.CreateRotationY(sign * 2 * a) * Move(.219f * sign, .554f, -.254f)));
+                        parts.Add(new("Pinch", Matrix.CreateRotationY(sign * 3.5f * s.Turns * MathF.Tau) *
+                            Move(opening * sign, .554f, -.254f)));
                 }
                 if (s.Kind == Part.Junction) {
                     parts.Add(new("Gate", Matrix.CreateRotationY(s.GateAngle) * Move(0, .432f, 0)));
-                    parts.Add(new("Branch", BasisFor(s.Mirrored ? 3 : 1) * Move(0, .467f, 0)));
+                    parts.Add(new("Branch", BasisFor(s.Mirrored ? 3 : 1) * Move(0, .456f, 0)));
                 }
                 break;
         }
         if (line == null) return;
         for (int port = 0; port < 6; port++) {
-            if (!s.HasFitting(port)) continue;
+            bool motor = s.Kind == Part.Drive && (s.MotorPorts & (1 << port)) != 0;
+            if (!s.HasFitting(port) && !motor) continue;
             // A machine's socket fills the space between its casting and the shaft end.
             if (!s.Kind.IsRotor() && line.At(s.Position + Layout.Steps[port])?.Kind.IsRotor() != true) continue;
             float phase = s.Kind == Part.Shaft && port == s.Face ? s.OutputPhase : s.Phase;
             float angle = phase * Spin(port) * MathF.Tau;
             Matrix mount = Mount(s.Frame.LocalPort(port));
-            bool shortInput = port < 4 && s.Kind.IsTable();
-            if (shortInput) parts.Add(new("TableBearing", mount));
+            bool shortInput = port != 5 && s.Kind.IsTable();
+            if (shortInput) parts.Add(port == 4 ? new("OverheadBearing", Matrix.Identity) : new("TableBearing", mount));
             parts.Add(new(shortInput ? "TableStub" : "Axle", Matrix.CreateRotationZ(angle) * mount));
         }
     }
@@ -227,20 +241,23 @@ internal static class Motion {
             case Part.Probe:
                 parts.Add(new("TripFlag", Move(0,.637f+.108f*s.Pull,-.091f)));
                 // The roller rides on top of the stock. The shoulder pin stays fixed.
-                float pitch = MathF.Asin((.70f - .464f - .072f - s.Feeler*height)/.79f);
+                float pitch = MathF.Asin((.70f - Layout.DeckHeight - .072f - height)/.79f);
                 Matrix rocker = Matrix.CreateRotationX(pitch)*Move(0,.70f,.205f);
                 parts.Add(new("Feeler",rocker));
                 Matrix axle = sign < 0 ? Matrix.CreateRotationY(MathF.PI) : Matrix.Identity;
                 parts.Add(new("Follower",axle*Move(sign*.29f,0,.79f)*rocker));
                 break;
             case Part.Stop:
-                parts.Add(new("Gantry",Move(.186f*sign,0,0)));
-                parts.Add(new("Blade",Move(.186f*sign,.80f-.34f*s.Throw,.98f)));
+                float x = .274f*sign;
+                parts.Add(new("Gantry",Move(x,.06f,0)));
+                parts.Add(new("StopGuide",Move(x,.821f-.103f*s.BladeDrop,.98f)));
+                parts.Add(new("StopSleeve",Move(x,.821f-.206f*s.BladeDrop,.98f)));
+                parts.Add(new("Blade",Move(x,.768f-.306f*s.BladeDrop,.98f)));
                 break;
             case Part.Fork:
                 float angle = facing switch { 3 => MathF.PI, 4 => MathF.PI/2, 5 => -MathF.PI/2, _ => 0 };
-                float gap = s.ControlTarget?.Coupling == Coupling.Neutral ? .047f : 0;
-                parts.Add(new("Yoke",Move(.072f+gap,0,0)*Matrix.CreateRotationZ(angle)*Move(0,.5f,0)));
+                float gap = s.ControlTarget?.Coupling == Coupling.Neutral ? .041f : 0;
+                parts.Add(new("Yoke",Move(.078f+gap,0,0)*Matrix.CreateRotationZ(angle)*Move(0,.5f,0)));
                 break;
         }
     }

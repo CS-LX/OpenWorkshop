@@ -55,7 +55,7 @@ internal sealed class PonderAssembly : ILineWorld {
         var mesh = new BlockMesh();
         mesh.AppendBlockMesh(body);
         Matrix basis = s.Frame.Basis * Matrix.CreateTranslation(.5f, 0, .5f);
-        Motion.PoseParts(s, section.m_line, section.m_poses, .4f * WorkshopRenderer.StockSize);
+        Motion.PoseParts(s, section.m_line, section.m_poses, s.Feeler * .4f * WorkshopRenderer.StockSize);
         foreach (var pose in section.m_poses) {
             Matrix transform = pose.Matrix * basis;
             BlockMesh part = WorkshopMeshes.Lit(pose.Name, transform, pose.SurfacePhase, copy: true);

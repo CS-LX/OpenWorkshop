@@ -2,7 +2,7 @@
 # Every rotary input and output meets the centre of the mating block face.
 AXIS = .5
 def foundation():
-    sweep('Cast sole and register',(0,0,0),'Y',chamfer(.964,.936,.054),
+    sweep('Cast sole and register',(0,0,-.089),'Y',chamfer(.964,.753,.054),
           [(0,.954),(.041,1),(.092,1),(.114,.936),(.197,.936),(.218,.90)],
           ['iron','edge','metal','apron','edge'],('iron','satin'))
 
@@ -39,7 +39,7 @@ for j in range(4):
     for x,y in ((-.063,.064),(-.028,.249),(-.032,.274),(.032,.274),(.028,.249)):
         a=-j*pi/2
         cross.append((x*math.cos(a)-y*math.sin(a),x*math.sin(a)+y*math.cos(a)))
-press('Cast four-spoke spider',(0,0,.036),'Z',cross,.041,'iron',('cast','cast'))
+press('Cast four-spoke spider',(0,0,.047),'Z',cross,.039,'iron',('cast','cast'))
 lathe('Keyed handwheel boss',(0,0,0),'Z',[(-.014,.086),(.068,.086),(.083,.073),(.083,.046),(.105,.046)],
       ['cast','edge','metal','iron'],('iron','bolt'))
 lathe('Free-running handle',(0,.278,0),'Z',[(.065,.018),(.105,.018),(.116,.033),(.178,.033),(.186,.027)],
@@ -100,6 +100,14 @@ lathe('Splined stub',(0,0,0),'Z',[(.161,.079),(.417,.079),(.427,.101),(.467,.101
 start('TableBearing')
 press('Offset bearing seat',(0,0,.42),'Z',[(-.12,-.17),(.12,-.17),(.12,.037),
       (.067,.106),(-.067,.106),(-.12,.037)],.114,'steel',('cast','cast'))
+start('OverheadBearing')
+# Pass over the full-height press arm and land the posts away from its centre line.
+for x in (-.442,.442):
+    press('Bridge post',(x,.70,.361),'Y',chamfer(.081,.115,.012),.52,'cast',('iron','steel'))
+press('Bridge beam',(0,.964,.361),'X',chamfer(.121,.048,.012),.952,'zinc',('steel','steel'))
+press('Bearing arm',(0,.964,.196),'Y',chamfer(.145,.355,.025),.048,'cast',('iron','zinc'))
+lathe('Top journal',(0,0,0),'Y',[(.939,.105),(.946,.127),(.976,.127),(.985,.107)],
+      ['steel','iron','edge'],('steel','groove'))
 start('TableStub')
 lathe('Short journal',(0,0,0),'Z',[(.455,.081),(.479,.092),(.491,.092),(.5,.08)],
       ['iron','steel','machined'],('iron','machined'),12)
@@ -154,8 +162,10 @@ lathe('Flanged take-off shaft',(0,0,0),'Z',[(-.402,.094),(-.292,.094),(-.275,.11
 start('Roller')
 table()
 start('Drum')
-lathe('Cold drawn roller',(0,0,0),'X',[(-.348,.049),(-.318,.077),(-.266,.077),
-      (.266,.077),(.318,.077),(.348,.049)],
+# 13:5 drive. Ten chords per revolution must advance a blank 1.25 blocks per shaft turn.
+drum_radius=1.25/(2.6*20*math.sin(pi/10))
+lathe('Cold drawn roller',(0,0,0),'X',[(-.348,.049),(-.318,drum_radius),(-.266,drum_radius),
+      (.266,drum_radius),(.318,drum_radius),(.348,.049)],
       ['dark','satin','roller','satin','dark'],sides=10)
 
 for name in ('Platen','Breaker'):
@@ -178,13 +188,15 @@ for name in ('Platen','Breaker'):
 start('Feeder')
 table(belt=True)
 for sign in (-1,1):
-    profile=[(.268,.431),(.484,.431),(.484,.629),(.418,.698),(.225,.698),
-             (.194,.674),(.194,.648),(.268,.648)]
+    profile=[(.403,.431),(.484,.431),(.484,.64),(.418,.707),(.228,.707),
+             (.187,.68),(.187,.664),(.403,.664)]
     press('Bent wheel hood',(0,0,-.238),'Z',[(sign*x,y) for x,y in profile],.494,
           {'*':'enamel',1:'vent',3:'cover',6:'iron',7:'groove'},('service','service'))
+    press('Sliding journal rail',(sign*.265,.678,-.254),'Y',chamfer(.217,.122,.016),.066,'iron',('iron','steel'))
 start('Pinch')
-lathe('Rubber nip wheel',(0,0,0),'Y',[(-.092,.086),(-.08,.098),(.068,.098),(.079,.087),
-      (.079,.055),(.092,.055),(.092,.03),(.105,.03)],['dark','knurl','rubber','steel','iron','steel','dark'],('iron','bolt'))
+nip_radius=(136/DENSITY)/(3.5*24*math.sin(pi/12))
+lathe('Rubber nip wheel',(0,0,0),'Y',[(-.092,.086),(-.08,nip_radius),(.068,nip_radius),(.079,.087),
+      (.079,.055),(.091,.055),(.091,.03),(.128,.03)],['dark','knurl','rubber','steel','iron','steel','dark'],('iron','bolt'))
 start('Belt')
 table(belt=True,web=True)
 
@@ -263,15 +275,23 @@ lathe('Thrust bearing',(0,0,0),'Y',[(.276,.266),(.318,.294),(.385,.294),(.401,.2
 for x in (-.286,.286):
     press('Outfeed rest',(x,.409,0),'Y',chamfer(.092,.496,.024),.081,'steel',('iron','satin'))
 start('Gate')
-lathe('Indexing disc',(0,0,0),'Y',[(-.031,.215),(-.022,.237),(.016,.237),(.025,.223)],
+lathe('Indexing disc',(0,0,0),'Y',[(-.031,.215),(-.022,.237),(.016,.237),(.030,.223)],
       ['cast','steel','edge'],('iron','turntable'),16)
-press('Roll-formed fence',(0,.049,-.158),'X',[(-.026,-.025),(.029,-.025),(.029,-.009),(.001,-.009),
-      (.001,.045),(-.026,.045)],.274,'cast',('zinc','zinc'))
+# Two flush guide strips rotate with the deck. A raised rear fence would cut through incoming stock.
+for x in (-.176,.176):
+    press('Guide strip',(x,.030,0),'Y',chamfer(.034,.209,.014),.006,'steel',('iron','satin'))
 start('Branch')
-press('Branch index',(0,0,.406),'Y',chamfer(.19,.131,.014),.013,'iron',('iron','branch'))
+press('Branch index',(0,0,.406),'Y',chamfer(.19,.131,.014),.014,'iron',('iron','branch'))
 
 start('Ram')
-foundation()
+# A recessed crankcase gives the little end .014 clearance above the bottom plate at BDC.
+sweep('Crankcase sole',(0,0,0),'Y',chamfer(.964,.936,.054),
+      [(0,.954),(.023,1),(.04,.96)],['iron','steel'],('iron','pan'))
+for sign in (-1,1):
+    sweep('Crankcase rail',(sign*.33,0,0),'Y',chamfer(.261,.894,.035),
+          [(.035,1),(.092,1),(.116,.932),(.201,.932),(.218,.89)],
+          ['metal','edge','apron','edge'],('iron','satin'))
+    press('End sill',(0,.125,sign*.378),'Y',chamfer(.425,.116,.025),.18,'cast',('iron','iron'))
 # One continuous C-shaped upright with a rear web. Clearance in front of the crank is open.
 section=[(-.366,-.322),(-.307,-.389),(.307,-.389),(.366,-.322),(.366,.08),(.325,.131),
          (.195,.131),(.174,.089),(.174,-.218),(.133,-.266),(-.133,-.266),(-.174,-.218),
@@ -279,16 +299,18 @@ section=[(-.366,-.322),(-.307,-.389),(.307,-.389),(.366,-.322),(.366,.08),(.325,
 sweep('Portal frame',(0,0,0),'Y',section,[(.208,1.04),(.266,1.04),(.293,1),(.899,1),(.929,.965)],
       ['steel','edge',{'*':'cast',1:'vent',3:'service',15:'service',7:'iron',9:'groove',11:'iron'},'edge'],
       ('iron','enamel'))
-press('Headstock cap',(0,.939,-.22),'Y',chamfer(.726,.35,.041),.043,'steel',('iron','headmark'))
+press('Headstock cap',(0,.939,-.306),'Y',chamfer(.726,.18,.032),.043,'steel',('iron','headmark'))
 for sign in (-1,1):
-    x=sign*.274
-    lathe('Guide column',(x,0,.222),'Y',[(.204,.093),(.325,.093),(.357,.076),(.357,.044),
+    x=sign*.302
+    lathe('Guide column',(x,0,.288),'Y',[(.204,.093),(.325,.093),(.357,.076),(.357,.044),
           (.911,.044),(.911,.066),(.96,.066)],['cast','zinc','iron','machined','iron','steel'],('iron','bolt'))
     lathe('Main bearing',(sign*.282,.79,0),'X',[(-.093,.129),(-.079,.151),(.079,.151),(.093,.129)],['edge','cast','edge'])
 start('Cam')
-lathe('Eccentric spindle',(0,0,0),'X',[(-.451,.051),(.451,.051)],'steel',('bolt','bolt'))
+# A split crank has no axle through the middle of the swinging rod.
 for sign in (-1,1):
-    lathe('Eccentric web',(sign*.116,0,0),'X',[(-.043,.181),(.043,.181)],'iron',('cast','cast'),16)
+    lathe('Crank journal',(sign*.282,0,0),'X',[(-.169,.051),(.169,.051)],'steel',('bolt','bolt'))
+for sign in (-1,1):
+    lathe('Eccentric web',(sign*.10,0,0),'X',[(-.032,.181),(.032,.181)],'iron',('cast','cast'),16)
     lathe('Phase counterweight',(sign*.405,0,0),'X',[(-.029,.153),(-.02,.171),(.02,.171),(.029,.153)],
           ['steel','iron','steel'],('dial','dial'),16)
 lathe('Crankpin',(0,.135,0),'X',[(-.105,.043),(.105,.043)],'machined')
@@ -299,24 +321,35 @@ press('Forged conrod',(0,0,0),'X',web,.074,'steel',('cast','cast'))
 for y in (0,-.54):
     lathe('Bronze bushing',(0,y,0),'X',[(-.058,.05),(-.049,.061),(.049,.061),(.058,.05)],['edge','cast','edge'],('bolt','bolt'))
 start('Slide')
-lathe('Wrist pin',(0,.385,0),'X',[(-.176,.043),(.176,.043)],'steel',('bolt','bolt'))
+lathe('Wrist pin',(0,.385,0),'X',[(-.167,.043),(.167,.043)],'steel',('bolt','bolt'))
 for sign in (-1,1):
-    press('Yoke web',(sign*.144,0,0),'X',[(-.036,.35),(.099,.35),(.105,.429),(.14,.825),(.087,.872),(.039,.774),(.022,.474),(-.036,.415)],.062,'cast')
-sweep('Crosshead',(0,0,.211),'Y',chamfer(.695,.187,.048),[(.796,.908),(.812,1),(.91,1),(.927,.918)],
+    # The two cheeks pass between the crank webs and the uprights, ahead of the journals.
+    press('Yoke web',(sign*.149,0,0),'X',[(-.044,.348),(.249,.348),(.289,.393),(.30,.867),
+          (.219,.872),(.192,.464),(-.044,.42)],.026,'cast')
+sweep('Crosshead',(0,0,.288),'Y',chamfer(.727,.154,.039),[(.848,.943),(.859,1),(.918,1),(.934,.918)],
       ['steel','cast','edge'],('iron','satin'))
-for x in (-.274,.274):
-    lathe('Linear bearing',(x,.861,.222),'Y',[(-.074,.068),(.074,.068)],'iron',('groove','groove'))
+for x in (-.302,.302):
+    lathe('Linear bearing',(x,.888,.288),'Y',[(-.052,.068),(.052,.068)],'iron',('groove','groove'))
 start('Press')
 profile=[(.262,.787),(.491,.787),(.789,.821),(.894,.797),(1.143,.797),(1.143,.884),
          (1.09,.931),(.435,.931),(.262,.903)]
 press('Formed cantilever',(0,0,0),'X',profile,.31,{'*':'steel',6:'satin'},('press','press'))
 lathe('Punch holder',(0,0,1),'Y',[(.764,.113),(.791,.113),(.801,.084),(.83,.084)],['cast','edge','iron'])
-sweep('Hardened punch',(0,0,1),'Y',chamfer(.444,.357,.033),[(.731,.94),(.742,1),(.78,1),(.794,.863)],
+sweep('Hardened punch',(0,0,1),'Y',chamfer(.444,.357,.033),[(.747,.94),(.756,1),(.78,1),(.794,.863)],
       ['edge','steel','metal'],('machined','satin'))
+# Two nested stages retain positive overlap at full extension without protruding through the rear wall.
+start('ShuttleGuide')
+for x in (-.205,.205):
+    lathe('Fixed cross-feed cylinder',(x,.527,0),'Z',[(.105,.043),(.327,.043),(.33,.047),(.36,.047),(.36,.033),(.105,.033)],
+          ['iron','edge','petrol','steel','groove','iron'],sides=12,closed=True)
+start('ShuttleSleeve')
+for x in (-.205,.205):
+    lathe('Intermediate slide',(x,.527,0),'Z',[(-.138,.031),(.351,.031),(.361,.031),(.368,.029),(.368,.021),(-.138,.021)],
+          ['steel','iron','edge','iron','groove','iron'],sides=12,closed=True)
 start('Shuttle')
-for x in (-.116,.116):
-    lathe('Pusher rod',(x,.552,0),'Z',[(-.537,.032),(-.073,.032),(-.045,.052),(-.015,.052)],['machined','edge','iron'],sides=8)
-sweep('Transfer shoe',(0,.552,0),'Z',chamfer(.457,.166,.026),[(-.032,.87),(-.019,1),(.032,1),(.049,.921)],
+for x in (-.205,.205):
+    lathe('Pusher rod',(x,.527,0),'Z',[(-.553,.019),(-.052,.019),(-.044,.026),(-.015,.026)],['machined','edge','iron'],sides=12)
+sweep('Transfer shoe',(0,.531,0),'Z',chamfer(.457,.126,.018),[(-.032,.87),(-.019,1),(.032,1),(.049,.921)],
       ['steel','zinc','groove'],('metal','rubber'))
 start('Signal')
 sweep('Recessed pilot light',(0,0,0),'Y',chamfer(.07,.061,.009),

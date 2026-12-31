@@ -117,8 +117,10 @@ internal sealed class WorkshopLine(ILineWorld world) {
             node.Ports = node.FreePorts = 0;
             if (node.Coupling == Coupling.Neutral) m_open.Add(node);
             if (node.Kind.IsTable()) {
-                node.Handoff = (node.Kind is Part.Belt or Part.Feeder or Part.Roller) &&
-                    ToolAt(node.Position) == null && At(node.Forward) == null ? .3f : .5f;
+                bool stopShort = node.Kind is Part.Belt or Part.Feeder or Part.Junction or Part.Roller
+                    && ToolAt(node.Position) == null;
+                node.Handoff = stopShort && At(node.Released ? node.Destination : node.Forward)?.Kind.IsTable() != true
+                    ? Layout.EndStop : .5f;
                 m_beds.Add(node);
             }
         }
@@ -184,7 +186,11 @@ internal sealed class WorkshopLine(ILineWorld world) {
             int port = Layout.Opposite(s.Face);
             s.FreeSpeed = far == null || !far.Accepts(port) ? 0 :
                 far.Kind == Part.Shaft && far.Face == port ? far.OutputSpeed : far.Speed;
-            s.FreePhase = (s.FreePhase + s.FreeSpeed * Step) % 1;
+            // An open jaw is still keyed to its neighbour. Sample that rotor rather than
+            // integrating a second float clock which drifts on long coasting runs.
+            if (far != null && far.Accepts(port) && far.Kind.IsRotor())
+                s.FreePhase = far.Kind == Part.Shaft && far.Face == port ? far.OutputPhase : far.Phase;
+            else s.FreePhase = (s.FreePhase + s.FreeSpeed * Step) % 1;
         }
         m_ready.Clear();
         m_poll = (m_poll + 1) % 12;
@@ -192,9 +198,8 @@ internal sealed class WorkshopLine(ILineWorld world) {
             if (bed.Interlocked && (!bed.Busy || bed.Travel == 0)) bed.State = Condition.Held;
             if (bed.Speed <= 0) continue;
             if (bed.Kind == Part.Junction) {
-                bool diverted = bed.Busy && bed.Released ? bed.Exit != bed.Face :
-                    bed.Sample == 0 ? bed.Alternate : bed.Sample == bed.Value;
-                float target = diverted ? (bed.Mirrored ? -1 : 1) * MathF.PI / 2 : 0;
+                // Once dispatched, keep the real exit even if the player flips the branch.
+                float target = bed.GateTarget;
                 float delta = Step * bed.Speed * 9;
                 bed.GateAngle += Math.Clamp(target - bed.GateAngle, -delta, delta);
             }
@@ -205,6 +210,14 @@ internal sealed class WorkshopLine(ILineWorld world) {
             if (!bed.Busy) continue;
             float travel = Step * bed.Speed * bed.Kind.Pitch();
             if (bed.Travel < 0) {
+                // A blank takes .4 turns to reach the centre. Admit it on the upstroke
+                // so the returning shoe or punch cannot sweep through a late arrival.
+                if (bed.Travel <= -.5f && (bed.Kind.IsDie() || bed.Kind == Part.Roller) &&
+                    ToolAt(bed.Position) is { } tool && !Conflicted(bed.Position) &&
+                    (tool.Phase is < .73f or > .84f)) {
+                    bed.State = Condition.Waiting;
+                    continue;
+                }
                 bed.Travel += travel;
                 if (bed.Travel < 0) continue;
                 travel = bed.Travel;
@@ -218,6 +231,15 @@ internal sealed class WorkshopLine(ILineWorld world) {
             if (!bed.Released && !AtCenter(bed)) continue;
             if (bed.Kind.IsDie() && bed.Travel == 0 && bed.Hits > 0 && ToolAt(bed.Position) is { Extension: > 0.42f }) {
                 bed.State = Condition.Working;
+                continue;
+            }
+            // A blank waiting for an upstroke can sit right on the seam. Keep half a
+            // block between centres so a faster infeed cannot pile a second blank on it.
+            if (At(bed.Destination) is { Busy: true, Travel: < 0 } ahead && ahead.Entry == bed.Exit &&
+                bed.Travel + travel > .5f + ahead.Travel) {
+                bed.Travel = Math.Max(bed.Travel, .5f + ahead.Travel);
+                bed.Overrun = 0;
+                bed.State = Condition.Blocked;
                 continue;
             }
             // Preserve only this crossing's residual distance, never accumulate it while blocked.
@@ -239,8 +261,12 @@ internal sealed class WorkshopLine(ILineWorld world) {
     bool AtCenter(Station bed) {
         bed.Exit = bed.Face;
         if (bed.Kind == Part.Junction) {
-            bool turn = bed.Sample != 0 ? bed.Sample == bed.Value : bed.Alternate;
-            if (turn) bed.Exit = bed.Side;
+            if (bed.GateAngle != bed.GateTarget) {
+                bed.State = Condition.Working;
+                return false;
+            }
+            if (bed.GateTarget != 0) bed.Exit = bed.Side;
+            bed.Handoff = At(bed.Destination)?.Kind.IsTable() == true ? .5f : Layout.EndStop;
         }
         Station? head = ToolAt(bed.Position);
         if (bed.Kind.IsDie() || bed.Kind == Part.Roller && head != null) {
@@ -257,9 +283,14 @@ internal sealed class WorkshopLine(ILineWorld world) {
                 return false;
             }
             bed.State = Condition.Waiting;
-            if (bed.Kind == Part.Roller && head.Phase < .5f) {
+            if (bed.Kind == Part.Roller) {
                 bed.Exit = head.Face;
-                bed.Travel = Math.Max(0, .82f * head.Extension - .41f);
+                // A hand-loaded piece that missed the pushing face waits for the next stroke.
+                float previous = head.Phase - head.Speed * Step;
+                if (bed.Travel == 0 && previous > 0 && Layout.Stroke(previous) > .5f) return false;
+                if (head.Phase < .5f || head.ContactThisStep)
+                    bed.Travel = Math.Max(0, Layout.ShuttleTravel * (head.ContactThisStep ? 1 : head.Extension)
+                        - Layout.ShuttleTravel / 2);
             }
             if (!head.ContactThisStep) return false;
             if (bed.Kind == Part.Roller) {
@@ -291,13 +322,11 @@ internal sealed class WorkshopLine(ILineWorld world) {
         Station? next = At(bed.Destination);
         if (next is { Kind: Part.Belt } && bed.Kind == Part.Belt && (bed.Exit ^ 2) == next.Face)
             return false;
-        bool placed = next != null
-            ? next.TryLoad(bed.Value, bed.Exit)
-            : m_poll == 0 && world.PutOne(bed.Destination, bed.Value);
+        bool placed = next?.TryLoad(bed.Value, bed.Exit) ?? m_poll == 0 && world.PutOne(bed.Destination, bed.Value);
         if (!placed) return false;
         m_controls.Passed(bed);
         if (next != null && bed.Overrun > 0) next.Travel += bed.Overrun;
-        if (bed.Kind == Part.Junction && bed.Sample == 0) bed.Alternate = !bed.Alternate;
+        if (bed is { Kind: Part.Junction, Sample: 0 }) bed.Alternate = !bed.Alternate;
         if (--bed.Count == 0) bed.Clear();
         return true;
     }

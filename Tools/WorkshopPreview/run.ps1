@@ -1,6 +1,6 @@
-param([Parameter(Mandatory=$true)][string]$GameDir, [switch]$LineShaft, [switch]$Transmission, [switch]$Factory, [switch]$Control, [switch]$Ponder, [switch]$Settings, [switch]$Stills)
+param([Parameter(Mandatory=$true)][string]$GameDir, [switch]$LineShaft, [switch]$Transmission, [switch]$Factory, [switch]$Control, [switch]$Ponder, [switch]$Settings, [switch]$Motion, [switch]$Stills)
 $ErrorActionPreference = 'Stop'
-if (([int]$LineShaft.IsPresent + [int]$Transmission.IsPresent + [int]$Factory.IsPresent + [int]$Control.IsPresent + [int]$Ponder.IsPresent + [int]$Settings.IsPresent) -gt 1) { throw 'Choose one preview fixture.' }
+if (([int]$LineShaft.IsPresent + [int]$Transmission.IsPresent + [int]$Factory.IsPresent + [int]$Control.IsPresent + [int]$Ponder.IsPresent + [int]$Settings.IsPresent + [int]$Motion.IsPresent) -gt 1) { throw 'Choose one preview fixture.' }
 $root = [IO.Path]::GetFullPath("$PSScriptRoot/../../../..")
 $package = [IO.Path]::GetFullPath("$PSScriptRoot/../../bin/Debug/net10.0/OpenWorkshop.scmod")
 if (!(Test-Path -LiteralPath $package)) { throw 'Build OpenWorkshop in Debug first.' }
@@ -16,6 +16,7 @@ if ($LineShaft) { $out = Join-Path $out 'Linkage' }
 if ($Transmission) { $out = Join-Path $out 'Transmission' }
 if ($Factory) { $out = Join-Path $out 'Factory' }
 if ($Ponder) { $out = Join-Path $out 'Ponder' }
+if ($Motion) { $out = Join-Path $out 'Motion' }
 if ($Settings) { $out = Join-Path $out 'Settings' }
 if ($Control) { $out = Join-Path $out 'Control' }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -24,6 +25,7 @@ if ($LineShaft) { $arguments += ' shaft' }
 if ($Transmission) { $arguments += ' transmission' }
 if ($Factory) { $arguments += ' factory' }
 if ($Ponder) { $arguments += ' ponder' }
+if ($Motion) { $arguments += ' motion' }
 if ($Settings) { $arguments += ' settings' }
 if ($Control) { $arguments += ' control' }
 if ($Stills -and ($Factory -or $Control)) { $arguments += ' stills' }

@@ -74,7 +74,6 @@ internal sealed class DriveTrain {
                 case Part.Drive:
                     bool rod = part.Kind == Part.Rod;
                     if (rod) drag += .008f * gain;
-                    if (part.Disengaged) break;
                     int inputs = 0;
                     // A plain shaft can pick up power only at its two free ends. The hand
                     // drive retains its original multi-face engine mount and selectable gear.
@@ -82,9 +81,11 @@ internal sealed class DriveTrain {
                         int port = rod ? i == 0 ? part.Face : Layout.Opposite(part.Face) : i;
                         if (part.HasPort(port) || !world.HasMechanicalPower(part.Position, port)) continue;
                         part.MotorPorts |= 1 << port;
-                        if (m_sources.Add(part.Position + Layout.Steps[port])) inputs++;
+                        // Opening the hand drive disconnects torque, not its fitted motor shaft.
+                        if (!part.Disengaged && m_sources.Add(part.Position + Layout.Steps[port])) inputs++;
                         if (!rod) break;
                     }
+                    if (part.Disengaged) break;
                     bool motor = inputs > 0;
                     if (!motor) {
                         if (rod || part.MotorPorts != 0 || part.Winding <= 0) break;
@@ -145,7 +146,8 @@ internal sealed class DriveTrain {
             // A reduction takes TWO input revolutions to bring its output key back to zero.
             part.Turns = part.Kind.IsRotor()
                 ? (float)(m_clock * (part.Gain / m_clockGain) % (part.Coupling == Coupling.Reduce ? 2 : 1))
-                : (part.Turns + delta) % 1;
+                // The nip rollers turn 7:2 and the drums 13:5. Wrap only on a complete turn.
+                : (part.Turns + delta) % (part.Kind == Part.Feeder ? 2 : part.Kind is Part.Belt or Part.Ram ? 1 : 5);
             part.Supplied = powered;
             part.EngineDriven = m_sources.Count != 0;
             part.LoadFraction = load;

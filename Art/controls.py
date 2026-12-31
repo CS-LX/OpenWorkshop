@@ -41,6 +41,8 @@ press('Bent guide upright',(0,0,0),'X',[(-.172,.076),(.178,.076),(.178,.158),(.1
       (.142,.734),(.322,.791),(.322,.923),(-.136,.923),(-.172,.886)],
       .294,{'*':'cast',3:'iron',5:'petrol',6:'steel'},('enamel','enamel'))
 press('Guide inspection hatch',(0,.499,-.179),'Z',chamfer(.265,.308,.03),.035,'iron',('service','cast'))
+# Wide mounting saddle keeps either handed cantilever seated outside a full-length blank.
+press('Cantilever saddle',(0,.861,.252),'X',chamfer(.145,.117,.017),.632,'iron',('steel','steel'))
 start('Gantry')
 press('Rolled cantilever',(0,.848,0),'X',[(.22,-.062),(.738,-.05),(.828,-.067),
       (1.122,-.067),(1.164,-.022),(1.164,.062),(.22,.062)],.118,
@@ -48,25 +50,33 @@ press('Rolled cantilever',(0,.848,0),'X',[(.22,-.062),(.738,-.05),(.828,-.067),
 lathe('Slide bushing',(0,0,.98),'Y',[(.756,.08),(.795,.08),(.805,.099),(.909,.099),(.927,.081)],
       ['iron','machined','petrol','zinc'],('iron','iron'),10)
 start('Blade')
-lathe('Polished slide',(0,0,0),'Y',[(.053,.06),(.115,.06),(.137,.036),(.45,.036),(.45,.06),(.482,.06)],
-      ['iron','steel','machined','iron','stroke'],('zinc','steel'),10)
-press('Replaceable stop blade',(0,.051,0),'X',[(-.266,-.025),(-.235,-.048),(.236,-.048),(.267,-.024),
-      (.267,.036),(.231,.055),(-.229,.055),(-.266,.035)],.078,'iron',('hazard','hazard'))
+lathe('Polished slide',(0,0,0),'Y',[(.028,.045),(.043,.045),(.055,.026),(.181,.026)],
+      ['iron','steel','machined'],('zinc','steel'),10)
+press('Replaceable stop blade',(0,.024,0),'X',[(-.266,-.009),(-.235,-.021),(.236,-.021),(.267,-.009),
+      (.267,.013),(.231,.023),(-.229,.023),(-.266,.012)],.078,'iron',('hazard','hazard'))
+
+start('StopSleeve')
+lathe('Retracting blade sleeve',(0,0,0),'Y',[(0,.032),(.014,.04),(.134,.04),(.15,.034)],
+      ['steel','machined','iron'],('iron','steel'),10)
+start('StopGuide')
+lathe('Outer blade sleeve',(0,0,0),'Y',[(0,.048),(.014,.054),(.15,.054)],
+      ['iron','steel'],('iron','steel'),10)
 
 start('Fork')
 pedestal()
 lathe('Fork barrel',(0,.5,0),'Z',[(.21,.111),(.253,.144),(.364,.144),(.382,.124),(.389,.099)],
       ['steel','petrol','zinc','iron'],('iron','machined'),12)
 start('Yoke')
+lathe('Fork slide',(0,0,.346),'X',[(-.16,.052),(.004,.052),(.018,.043)],['machined','edge'],('iron','bolt'),10)
 # The curved relief in the shift fork clears the rotating jaw. +X is the output shaft.
-press('Forked shift lever',(0,0,0),'X',[(.303,-.047),(.672,-.047),(.789,-.122),(.89,-.164),
-      (1.031,-.164),(1.062,-.195),(.913,-.211),(.767,-.192),(.656,-.092),(.371,-.092),
-      (.321,-.069)],.048,'iron',('steel','steel'))
-press('Upper tine and spine',(0,0,0),'X',[(.303,-.047),(.675,-.047),(.785,.102),(.9,.158),
-      (1.036,.159),(1.068,.192),(.912,.21),(.782,.185),(.656,.074),(.318,.064)],
-      .048,'cast',('zinc','zinc'))
-for y in (-.16,.16):
-    lathe('Replaceable slipper',(0,y,1),'X',[(-.031,.036),(.031,.036)],'iron',('stroke','stroke'),8)
+press('Forked shift lever',(0,0,0),'X',[(.303,-.047),(.672,-.047),(.789,-.122),(.89,-.171),
+      (1.031,-.171),(1.062,-.195),(.913,-.211),(.767,-.192),(.656,-.092),(.371,-.092),
+      (.321,-.069)],.029,'iron',('steel','steel'))
+press('Upper tine and spine',(0,0,0),'X',[(.303,-.047),(.675,-.047),(.785,.102),(.9,.171),
+      (1.036,.171),(1.068,.192),(.912,.21),(.782,.185),(.656,.074),(.318,.064)],
+      .029,'cast',('zinc','zinc'))
+for y in (-.177,.177):
+    lathe('Replaceable slipper',(0,y,1),'X',[(-.016,.024),(.016,.024)],'iron',('stroke','stroke'),8)
 
 start('Cable')
 # Compact cast equaliser. Straight, corner, tee and vertical routes share the same ferrules.

@@ -88,10 +88,13 @@ internal sealed class Interlocks {
                 if (s.Kind == Part.Probe) tension |= Sense(s);
             foreach (Station s in run) {
                 // Finite lever travel. Short pulses can reach the latch in three fixed steps.
-                s.Pull = Math.Clamp(s.Pull + (tension ? 1f : -1f) * (10f * WorkshopLine.Step), 0, 1);
-                // Do not lower a blade through a piece that has already crossed the stop.
-                if (s.Kind == Part.Stop && s.ControlTarget is { Busy: true, Released: true, Travel: < .37f })
-                    s.Pull = s.Reversed ? 1 : 0;
+                const float step = 10f * WorkshopLine.Step;
+                s.Pull = Math.Clamp(s.Pull + (tension ? step : -step), 0, 1);
+                // Tension stops the next intake immediately. The blade follows only once
+                // the outgoing stock has cleared it, even if that piece is blocked.
+                if (s.Kind == Part.Stop)
+                    s.BladeDrop = s.ControlTarget is { Busy: true, Released: true } ? 0 :
+                        Math.Min(s.Throw, s.BladeDrop + step);
                 s.State = s.Kind is not (Part.Cable or Part.Pushrod) && s.ControlTarget == null ? Condition.NoTarget :
                     s.Pull >= .5f ? Condition.Pulled : Condition.Slack;
             }

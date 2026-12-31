@@ -129,6 +129,10 @@ void Verify() {
         return;
     }
 #endif
+    if (args.Length > 3 && args[3] == "motion") {
+        MotionPreview.Run(output,steel,ore);
+        return;
+    }
     if (settings) {
         SettingsPreview.Run(root, mod, languages, industrial, output, steel);
         return;

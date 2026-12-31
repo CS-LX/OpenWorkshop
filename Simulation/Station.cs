@@ -24,6 +24,14 @@ internal static class Layout {
     public static readonly Point3[] Steps = [Point3.UnitZ, Point3.UnitX, -Point3.UnitZ, -Point3.UnitX, Point3.UnitY, -Point3.UnitY];
     // Common centre of every mechanical port, including the host engine's face.
     public const float AxisHeight = .5f;
+    public const float DeckHeight = .464f;
+    public const float CrankRadius = .135f;
+    public const float LinkLength = .54f;
+    public const float RamTravel = 2 * CrankRadius;
+    public const float PunchBottom = .747f;
+    public const float ShuttleTravel = .82f;
+    public const float JawTravel = .047f;
+    public const float EndStop = .30f;
     public const float BeltLength = 2f;
     public const float FeederLength = 136f / 64;
     public static int Opposite(int port) => port < 4 ? port ^ 2 : port ^ 1;
@@ -40,7 +48,10 @@ internal static class Layout {
     public static float Stroke(float phase) {
         // Crank-slider with a connecting rod four times the crank radius.
         float cos = MathF.Cos(phase * MathF.Tau);
-        return (5f - cos - MathF.Sqrt(15f + cos * cos)) * 0.5f;
+        const float ratio = LinkLength / CrankRadius;
+        // The wrist is BELOW the crank. When the rod tilts its vertical projection
+        // shortens, raising the wrist relative to the simple sinusoidal travel.
+        return (1 - cos + MathF.Sqrt(ratio * ratio - 1 + cos * cos) - ratio) * .5f;
     }
 }
 
@@ -63,6 +74,7 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public bool Reversed; // Probe: sustained contact only. Actuators: spring applied.
     public float Pull;
     public float Feeler;
+    public float BladeDrop;
     public int Dwell;
     public Station? ControlTarget;
     public float Throw => Reversed && Kind is Part.Fork or Part.Stop ? 1 - Pull : Pull;
@@ -125,6 +137,14 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public float Extension => Layout.Stroke(Phase);
     public Point3 Destination => Position + Layout.Steps[Exit];
     public int Side => (Face + (Mirrored ? 3 : 1)) & 3;
+    public float GateTarget {
+        get {
+            bool divert = Sample == 0 ? Alternate : Sample == Value;
+            int exit = Busy && Released ? Exit : divert ? Side : Face;
+            if (exit == Face) return 0;
+            return ((exit - Face) & 3) == 1 ? MathF.PI / 2 : -MathF.PI / 2;
+        }
+    }
 
     public void Wind() {
         Disengaged = false;
