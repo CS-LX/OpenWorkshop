@@ -3,7 +3,9 @@ using Engine;
 namespace OpenWorkshop;
 
 // These numeric values are saved in block data. Append future parts at the end.
-internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet, Probe, Cable, Fork, Stop, Pushrod, Timer, Crank, StrokeRod, Elevator, Chute, Fixture, StampHead, CrushHead, Hoist, Traverse, Platform }
+internal enum Part { Drive, Shaft, Roller, Ram, Platen, Breaker, Junction, Feeder, Belt, Rod, Flywheel, Outlet, Probe, Cable, Fork, Stop, Pushrod, Timer, Crank, StrokeRod, Elevator, Chute, Fixture, StampHead, CrushHead, Hoist, Traverse, Platform, Truss, Latch, Spanner, Turntable, Hinge, RackDrive, Rack, EndStop, Winch, Pulley, Piston,
+    Carrier, PowerDock, ItemDock, Mill, Drill, Saw, Grab, Tiller,
+    Helm, Motor, Wheel, Steering, Propeller, Pontoon, LiftFan }
 internal enum Condition { Idle, Coasting, Running, Stalled, NoRam, Conflict, Waiting, Working, Blocked, NoRecipe, GearConflict, NeedEngine, UnderSpeed, Held, NoTarget, Slack, Pulled }
 internal enum Ratio { Direct, Low, High }
 // Stored by number. The front of a geared coupling is identified by the arrow on its bearing.
@@ -37,15 +39,26 @@ internal static class Layout {
     public const float FeederLength = 136f / 64;
     public static int Opposite(int port) => port < 4 ? port ^ 2 : port ^ 1;
     public static int RodAxis(int face) => face is 4 or 5 ? 4 : face & 1;
-    public static bool HasBase(this Part kind) => kind is Part.Drive or Part.Shaft or Part.Flywheel or Part.Outlet;
+    public static bool HasPanel(this Part kind) => kind < Part.Truss;
+    public static bool IsPassive(this Part kind) => kind is Part.Platform or Part.Truss or Part.Latch or Part.Spanner
+        or Part.Rack or Part.EndStop or Part.Pulley or Part.Carrier or Part.ItemDock || kind.IsMobileTool() || kind.IsVehicle();
+    public static bool IsVehicle(this Part kind) => kind is >=Part.Helm and <=Part.LiftFan;
+    public static bool IsMobileTool(this Part kind) => kind is Part.Mill or Part.Drill or Part.Saw or Part.Grab or Part.Tiller;
+    public static bool UsesDirectDriveControl(this Part kind) => kind.IsPlatformDrive() && !kind.HasPanel();
+    public static bool IsPivot(this Part kind) => kind is Part.Turntable or Part.Hinge;
+    public static int MaxRange(this Part kind) => kind switch {
+        Part.Turntable => 4, Part.Hinge => 2, Part.RackDrive => 24, Part.Winch => 12, Part.Piston => 6, _ => 4
+    };
+    public static bool HasBase(this Part kind) => kind is Part.Drive or Part.Shaft or Part.Flywheel or Part.Outlet or Part.Latch or Part.Truss;
     public static bool IsControl(this Part kind) => kind is Part.Probe or Part.Cable or Part.Fork or Part.Stop or Part.Pushrod;
     public static bool IsBar(this Part kind) => kind is Part.Rod or Part.Pushrod;
-    public static bool IsRotor(this Part kind) => kind is Part.Rod or Part.Timer or Part.Crank || kind.HasBase();
+    public static bool IsRotor(this Part kind) => kind is Part.Rod or Part.Timer or Part.Crank || kind.HasBase() && !kind.IsPassive();
     public static bool IsTable(this Part kind) => kind is Part.Roller or Part.Platen or Part.Breaker or Part.Junction or Part.Feeder or Part.Belt or Part.Elevator or Part.Chute or Part.Fixture;
     public static float Pitch(this Part kind) => kind switch {
         Part.Belt => BeltLength, Part.Feeder => FeederLength, _ => 1.25f
     };
-    public static bool IsPlatformDrive(this Part kind) => kind is Part.Hoist or Part.Traverse;
+    public static bool IsPlatformDrive(this Part kind) => kind.IsPivot() ||
+        kind is Part.Hoist or Part.Traverse or Part.Piston or Part.RackDrive or Part.Winch;
     public static bool IsDie(this Part kind) => kind is Part.Platen or Part.Breaker;
     public static float Stroke(float phase) {
         // Crank-slider with a connecting rod four times the crank radius.
@@ -65,11 +78,32 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
     public Point3 Forward => Position + Layout.Steps[Face];
     public float Turns;
     public int Quarter;
-    public int Range = 2;
+    public int Range = kind.IsPivot() ? 1 : 2;
+    public SwingLoad? Swing;
+    public MobileRig? Rig;
+    // Last aligned pitch serviced by this drive. Save this even if it is now braking.
+    public int WorkedAt = -1;
+    public float DockCycle;
+    public bool ToolReach;
+    public float Steer;
+    public Point3 Anchor => Kind switch {
+        Part.Turntable or Part.RackDrive => Position+Point3.UnitY,
+        Part.Winch => Forward-Point3.UnitY,
+        _ => Forward
+    };
     public int Dock;
     public float Displacement;
     public bool PlatformAttached;
-    public Point3 Rail => Kind == Part.Hoist ? Point3.UnitY : Layout.Steps[Face];
+    // Recomputed from the host moving set when a saved load wakes.
+    public int StructureMass;
+    public float PlatformDrag => PlatformAttached
+        ? .39f + Math.Max(0,StructureMass-6)*(Kind is Part.Hoist or Part.Winch or Part.Hinge ? .055f : .034f)
+        : .052f;
+    public Point3 Rail => Kind switch {
+        Part.Hoist or Part.Turntable => Point3.UnitY,
+        Part.Winch => -Point3.UnitY,
+        _ => Layout.Steps[Face]
+    };
     public float Cycle => (Phase + Quarter * .25f) % 1;
     public bool Pulse => Kind == Part.Timer && Cycle is >= .25f and < .5f;
     public Station? Actuator;
@@ -122,12 +156,13 @@ internal sealed class Station(Point3 position, Part kind, int face, int up = 4) 
         Part.Timer or Part.Crank => port < 4 && (port & 1) != (Face & 1),
         Part.StrokeRod or Part.StampHead or Part.CrushHead or Part.Chute => false,
         Part.Elevator => port < 4 && port != Face,
-        Part.Platform => false,
+        _ when Kind.IsPassive() => false,
         Part.Hoist or Part.Traverse => port < 4 && port != Face,
+        _ when Kind.IsPlatformDrive() => port < 4 && (port&1)!=(Face&1),
         _ when Kind.IsControl() => false,
-        Part.Shaft => Coupling == Coupling.Distributor || port == Layout.Opposite(Face) || port == Face && Coupling != Coupling.Neutral,
+        Part.Shaft => Coupling == Coupling.Distributor || port == Layout.Opposite(Face) || (port == Face && Coupling != Coupling.Neutral),
         Part.Rod or Part.Flywheel => port == Face || port == Layout.Opposite(Face),
-        Part.Outlet => port == Layout.Opposite(Face),
+        Part.Outlet or Part.PowerDock => port == Layout.Opposite(Face),
         _ => true
     };
     public float Winding;

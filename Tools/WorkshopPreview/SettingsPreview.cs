@@ -48,13 +48,14 @@ internal static class SettingsPreview {
             Check(sample.Intent(4) == Interaction.Sample && sample.SetSample(sample.Held) == ActionResult.Done &&
                 junction.Sample == GraniteBlock.Index && !junction.Busy && sample.Held == GraniteBlock.Index, "Sample shortcut.");
             Console.WriteLine("PASS top feed, quick pickup, block filter, side placement, screwdrivers and creative hotbar routing.");
+            var panels=Enum.GetValues<Part>().Where(k=>k.HasPanel()).ToArray();
             foreach (string language in new[] { "zh-CN", "en-US" }) {
                 LanguageControl.CurrentLanguageName = language;
                 LanguageControl.jsonNode = JsonNode.Parse(languages[language]);
                 using var local = File.OpenRead(Path.Combine(industrial, "Lang", language + ".json"));
                 LanguageControl.loadJson(local);
                 mod.GetFile("Assets/Lang/" + language + ".json", stream => LanguageControl.loadJson(stream));
-                foreach (Part kind in Enum.GetValues<Part>()) {
+                foreach (Part kind in panels) {
                     CanvasWidget canvas = new() { IsHitTestVisible = false };
                     ScreensManager.RootWidget = canvas;
                     RectangleWidget photo = new() { FillColor = Color.White, OutlineColor = Color.Transparent, IsHitTestVisible = false };
@@ -497,7 +498,7 @@ internal static class SettingsPreview {
             if (overflow.Count > 0) throw new InvalidOperationException("Clipped labels:\n" + string.Join("\n", overflow));
             Console.WriteLine($"PASS {drags} native inventory drags including HUD quickbar, split stacks, sample replacement, paging and moving stock.");
             Console.WriteLine($"PASS {legends} icon and text hit checks, host click sound bindings and stable start/stop coordinates.");
-            Console.WriteLine($"PASS {layouts} settings layouts, {Enum.GetValues<Part>().Length} parts, two languages, 48-unit touch targets, player-local hit tests, stock race, both screwdriver modes, native ToggleInventory, Back and dismissal.");
+            Console.WriteLine($"PASS {layouts} settings layouts, {panels.Length} panel parts, two languages, 48-unit touch targets, player-local hit tests, stock race, both screwdriver modes, native ToggleInventory, Back and dismissal.");
         } finally { ScreensManager.RootWidget = previous; }
     }
 

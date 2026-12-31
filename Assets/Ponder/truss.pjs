@@ -1,0 +1,8 @@
+frameBench("truss");
+cue("join", 8, 9, () => {
+    seat(8, 9, "pTruss");
+    seat(8, 9, "pTruss", 2);
+});
+cue("travel", 7, 8, () => runFrame(9, 2), watch);
+cue("home", 7, 8, () => runDeck(false, true), clear);
+done(8, 8);

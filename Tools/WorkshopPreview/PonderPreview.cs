@@ -34,6 +34,7 @@ internal static class PonderPreview {
                 foreach (var chapter in chapters)
                     Check(registry.Sequence(chapter.Id).SequenceEqual(chapters), chapter.Id + " jumps outside its series.");
             }
+            var displayTerrain=new SubsystemTerrain();
             foreach (string language in new[] { "zh-CN", "en-US" }) {
                 LanguageControl.CurrentLanguageName = language;
                 LanguageControl.jsonNode = JsonNode.Parse(languages[language]);
@@ -42,7 +43,7 @@ internal static class PonderPreview {
                 mod.GetFile("Assets/Lang/" + language + ".json", stream => LanguageControl.loadJson(stream));
                 foreach (var entry in entries) {
                     int value = entry.Subjects.Single();
-                    string name = block.GetDisplayName(null, value);
+                    string name = block.GetDisplayName(displayTerrain, value);
                     Check(registry.Search(name, language: language).Contains(entry), entry.Tutorial.Id + " cannot be found by name.");
                     Verify(entry.Tutorial, registry, language, output);
                 }
@@ -83,6 +84,8 @@ internal static class PonderPreview {
             var focus = Enum.Parse<Part>(id, true);
             for (int tick = 0; tick <= tutorial.Duration; tick++) {
                 player.Seek(tick);
+                if (focus==Part.Spanner && player.State.Actors.Values.Any(a=>
+                    StructureAssembly.Is(a.ItemValue,Part.Spanner))) found=true;
                 if (revision == player.State.GeometryRevision) continue;
                 // Paused Update synchronizes the actual terrain presenter, including intermediate poses.
                 dialog.Update();
@@ -101,6 +104,8 @@ internal static class PonderPreview {
                 int sample = (focus, i) switch {
                     (Part.Platen, 2) or (Part.Breaker, 2) or (Part.Cable, 3) => 88,
                     (Part.Platen, 3) or (Part.Roller, 3) => 68,
+                    (>=Part.Helm, 0) => 94,
+                    (Part.Turntable or Part.Hinge, 1 or 2) => 27,
                     _ => 44
                 };
                 player.Seek(step.Tick + sample);
@@ -108,10 +113,14 @@ internal static class PonderPreview {
                 dialog.RefreshPresentation();
                 Check(player.State.Overlays.Values.Any(o => o.Kind == RealmPonderOverlayKind.Text &&
                     o.Text.Resolve("zh-CN") != o.Text.Resolve("en-US")), $"{id} step {i} lacks bilingual instructions.");
+                if (focus.IsVehicle() && i>0)
+                    Check(player.State.Sections.TryGetValue("vehicle",out var moving) && moving.Opacity>.99f &&
+                        moving.Offset.Z>1 && (focus!=Part.LiftFan || moving.Offset.Y>0),
+                        $"{id} lost its visible travelling section at step {i+1}.");
                 VerifyAssembly(focus, i, view.Realm.Project.FindSubsystem<SubsystemTerrain>(true).Terrain);
                 if (language == "zh-CN" || i == 1)
                     Save(dialog, 1280, 720, Path.Combine(output, $"{id}-{i + 1}-{language}.png"));
-                if (i == 1 && id is "platen" or "stop" or "shaft" or "platform" or "crushhead" or "elevator") {
+                if (i == 1 && id is "platen" or "stop" or "shaft" or "platform" or "crushhead" or "elevator" or "latch" or "spanner" or "hinge" or "winch" or "rackdrive") {
                     Save(dialog, 390, 844, Path.Combine(output, $"{id}-portrait-{language}.png"));
                     var title = dialog.Children.Find<LabelWidget>("Ponder.Title");
                     var index = dialog.Children.Find<RealmPonderButtonWidget>("Ponder.Index");
@@ -133,7 +142,29 @@ internal static class PonderPreview {
     static void VerifyAssembly(Part focus, int step, Terrain terrain) {
         WorkshopLine Line(int x, int z) => new PonderAssembly().Connect(terrain, new(x, 1, z));
         Station At(int x, int z) => Line(x,z).At(new(x, 1, z)) ?? throw new Exception($"{focus} missing station at {x},{z}.");
+        Station Unit(int height) {
+            var p=new Point3(7,height,8);
+            return new PonderAssembly().Connect(terrain,p).At(p) ?? throw new Exception("Missing actuator "+focus);
+        }
         bool ok = (focus, step) switch {
+            (>=Part.Helm, 0) => StructureAssembly.Is(terrain.GetCellValue(8,2,8),Part.Helm) &&
+                StructureAssembly.Is(terrain.GetCellValue(8,2,7),Part.Motor) &&
+                StructureAssembly.Is(terrain.GetCellValue(9,1,9),focus switch {
+                    Part.Propeller or Part.Pontoon => Part.Pontoon, Part.LiftFan => Part.LiftFan, _ => Part.Steering
+                }),
+            (>=Part.Carrier and <=Part.Tiller, 0) => At(8,9).Kind==Part.Carrier && At(8,10).Kind==Part.Carrier &&
+                Terrain.ExtractContents(terrain.GetCellValue(8,2,9))==ChestBlock.Index &&
+                StructureAssembly.Is(terrain.GetCellValue(8,2,10),focus.IsMobileTool() ? focus : Part.Mill),
+            (>=Part.Carrier and <=Part.Tiller, 1) => Unit(1).Displacement is >0 and <2,
+            (>=Part.Carrier and <=Part.Tiller, 2) => At(11,9).Forward==new Point3(10,1,9) &&
+                At(11,10).Forward==new Point3(10,1,10) && At(11,9).HasPort(1) &&
+                Terrain.ExtractContents(terrain.GetCellValue(12,1,10))==ChestBlock.Index,
+            (Part.Hinge, 1) => Unit(3).Displacement is >0 and <1,
+            (Part.Turntable, 1) => Unit(1).Displacement is >0 and <1,
+            (Part.RackDrive or Part.Rack or Part.Piston, 1) => Unit(1).Displacement is >0 and <3,
+            (Part.EndStop, 1) => Unit(1).Displacement is >0 and <3 && At(10,8).Kind==Part.EndStop,
+            (Part.Winch or Part.Pulley, 1) => Unit(5).Displacement is >0 and <2 &&
+                StructureAssembly.Is(terrain.GetCellValue(8,5,8),Part.Pulley),
             (Part.Ram, 1) or (Part.Platen, 1) or (Part.Breaker, 1) =>
                 Line(8,8).ToolAt(new(9,1,8)) is { Kind: Part.Ram },
             (Part.Roller, 3) => Line(9,8).ToolAt(new(9,1,8)) is { Face: 1 },
@@ -164,7 +195,9 @@ internal static class PonderPreview {
             (Part.Elevator, 1) => At(7,8).Lift == 1,
             (Part.Chute, 1) => Terrain.ExtractContents(terrain.GetCellValue(8,2,8)) == WorkshopBlock.Index &&
                 WorkshopBlock.Kind(terrain.GetCellValue(8,2,8)) == Part.Chute,
-            (Part.Hoist or Part.Traverse or Part.Platform, 1) => At(7,8).Displacement is > 0 and < 2,
+            (Part.Latch, 1) or (Part.Spanner, 0 or 1) => WorkshopBlock.Locked(terrain.GetCellValue(8,2,8)),
+            (Part.Spanner, 2) => !WorkshopBlock.Locked(terrain.GetCellValue(8,2,8)),
+            (Part.Hoist or Part.Traverse or Part.Platform or Part.Truss, 1) or (Part.Latch, 2) => At(7,8).Displacement is > 0 and < 2,
             _ => true
         };
         Check(ok, $"{focus} step {step + 1} does not operate as demonstrated.");

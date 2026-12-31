@@ -42,7 +42,7 @@ internal sealed class WorkshopWorld(Project project) : ILineWorld {
 
     IInventory? InventoryAt(Point3 p) => m_blocks.GetBlockEntity(p.X, p.Y, p.Z)?.Entity.FindComponent<IInventory>();
 
-    static IEnumerable<int> Slots(IInventory inventory, ProductionSlotKind purpose) {
+    internal static IEnumerable<int> Slots(IInventory inventory, ProductionSlotKind purpose) {
         if (inventory is IInventoryProductionSlots machine) return machine.GetSlotIndices(purpose);
         if (inventory is ComponentChest or ComponentPureChest or ComponentDispenser)
             return Enumerable.Range(0, inventory.SlotsCount);
@@ -66,7 +66,7 @@ internal sealed class WorkshopWorld(Project project) : ILineWorld {
         foreach (int slot in Slots(dest, ProductionSlotKind.Input)) {
             if ((uint)slot >= dest.SlotsCount) continue;
             int count = dest.GetSlotCount(slot);
-            if (count > 0 && dest.GetSlotValue(slot) != value || dest.GetSlotCapacity(slot, value) <= count) continue;
+            if ((count > 0 && dest.GetSlotValue(slot) != value) || dest.GetSlotCapacity(slot, value) <= count) continue;
             dest.AddSlotItems(slot, value, 1);
             return true;
         }

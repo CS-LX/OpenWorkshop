@@ -133,4 +133,134 @@
     "bab"
     "aaa"
   </Recipe>
+  <Recipe Result="WorkshopBlock:560" ResultCount="2" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" Description="[WorkshopTruss]">
+    "bab"
+    "a a"
+    "bab"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:564" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopLatch]">
+    "a a"
+    "bcb"
+    "bbb"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:568" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" Description="[WorkshopSpanner]">
+    "b b"
+    " a "
+    " b "
+  </Recipe>
+  <Recipe Result="WorkshopBlock:448" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopTurntable]">
+    "aca"
+    "bcb"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:452" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopHinge]">
+    "abb"
+    "cbc"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:456" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopRackDrive]">
+    "cab"
+    "bcb"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:460" ResultCount="3" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopRack]">
+    "aaa"
+    "ccc"
+    "aaa"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:464" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopEndStop]">
+    " c "
+    "aaa"
+    "bbb"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:468" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopWinch]">
+    "aba"
+    "ccc"
+    "bab"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:472" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopPulley]">
+    "aba"
+    " c "
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:476" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopPiston]">
+    "aba"
+    "bbc"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:480" ResultCount="2" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopCarrier]">
+    "bab"
+    "aca"
+    "bab"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:484" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopPowerDock]">
+    "bac"
+    "ccc"
+    "bab"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:488" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopItemDock]">
+    "cba"
+    "bbb"
+    "aca"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:492" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopMill]">
+    "bcb"
+    "cac"
+    "bbb"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:496" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopDrill]">
+    "aab"
+    "bcc"
+    "aab"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:500" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopSaw]">
+    "aca"
+    "ccc"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:504" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopGrab]">
+    "b b"
+    "aca"
+    "bbb"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:508" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopTiller]">
+    "aab"
+    "acc"
+    "b b"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:960" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopHelm]">
+    "aaa"
+    "bcb"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:964" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopMotor]">
+    "cbc"
+    "bbb"
+    "cac"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:968" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopWheel]">
+    "aba"
+    "bcb"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:972" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopSteering]">
+    "cbc"
+    "aca"
+    "bab"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:976" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopPropeller]">
+    "cba"
+    "aca"
+    "abc"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:980" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopPontoon]">
+    "aba"
+    "bac"
+    "aba"
+  </Recipe>
+  <Recipe Result="WorkshopBlock:984" ResultCount="1" RequiredHeatLevel="0" a="I-IronPlate" b="I-SteelIngot" c="I-SteelGear" Description="[WorkshopLiftFan]">
+    "aca"
+    "cbc"
+    "aca"
+  </Recipe>
 </Recipes>

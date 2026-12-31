@@ -8,14 +8,14 @@ namespace OpenWorkshop;
 
 // A Ponder section has no WorkshopBlockBehavior. Rebuild its visible connections from the
 // section's own terrain, never the player project. A seek creates a fresh mesh terrain.
-// Bits 0..9 remain the normal part/mount. Upper bits are 1 + the lesson pose, or 0 in game.
+// Bits 10..15 store 1 + the lesson pose. Runtime flags above them survive a lesson.
 internal sealed class PonderAssembly : ILineWorld {
     static readonly ConditionalWeakTable<Terrain, PonderAssembly> Sections = new();
     readonly WorkshopLine m_line;
     readonly List<Pose> m_poses = [];
     internal PonderAssembly() => m_line = new(this);
-    internal static bool IsSnapshot(int value) => Terrain.ExtractData(value) >> 10 != 0;
-    static int PoseAt(Terrain terrain, Point3 p) => (Terrain.ExtractData(terrain.GetCellValue(p.X, p.Y, p.Z)) >> 10) - 1;
+    internal static bool IsSnapshot(int value) => ((Terrain.ExtractData(value) >> 10) & 63) != 0;
+    static int PoseAt(Terrain terrain, Point3 p) => ((Terrain.ExtractData(terrain.GetCellValue(p.X, p.Y, p.Z)) >> 10) & 63) - 1;
 
     // PJS item actors have one fixed icon scale. These display-only samples use the same
     // dimensions and industrial item meshes as the deck, so they fit under the ram and probe.
@@ -62,7 +62,7 @@ internal sealed class PonderAssembly : ILineWorld {
             part.TransformPositions(transform);
             mesh.AppendBlockMesh(part);
         }
-        if (s.Kind is not (Part.Rod or Part.Pushrod or Part.Cable or Part.Chute or Part.StrokeRod or Part.Platform)) {
+        if (s.Kind<Part.Carrier && s.Kind is not (Part.Rod or Part.Pushrod or Part.Cable or Part.Chute or Part.StrokeRod or Part.Platform or Part.Truss or Part.Latch or Part.Spanner or Part.Rack or Part.EndStop or Part.Pulley)) {
             var (spot, light) = WorkshopRenderer.Lamp(s);
             var lamp = new BlockMesh();
             lamp.AppendBlockMesh(WorkshopMeshes.Get("Signal"));
@@ -83,6 +83,8 @@ internal sealed class PonderAssembly : ILineWorld {
             var frame = WorkshopBlock.Frame(value);
             var s = new Station(p, WorkshopBlock.Kind(value), frame.Front, frame.Up);
             int pose = PoseAt(terrain, p);
+            if (s.Kind==Part.Steering && pose>0) s.Steer=.34f;
+            if (s.Kind>=Part.Carrier && pose>0) { s.Turns=pose/8f; s.Speed=1; s.ToolReach=true; }
             if (s.Kind == Part.Shaft && pose <= (int)Coupling.Neutral) s.Coupling = (Coupling)pose;
             if (s.Kind == Part.Elevator) s.Lift = Math.Clamp(pose/4f,0,1);
             if (s.Kind.IsPlatformDrive()) s.Displacement = Math.Clamp(pose/4f,0,4);

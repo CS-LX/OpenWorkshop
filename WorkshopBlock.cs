@@ -6,9 +6,16 @@ using SCIENEW;
 namespace OpenWorkshop;
 
 public sealed class WorkshopLoader : ModLoader {
+    public override void FindTerrainCollisionBoxes(ComponentBody body,BoundingBox box,
+        DynamicArray<ComponentBody.CollisionBox> result,out bool skip) {
+        skip=false;
+        body.Project.FindSubsystem<SubsystemWorkshopBlockBehavior>(false)?.QuerySwing(box,result);
+    }
+
     public override void __ModInitialize() {
         base.__ModInitialize();
         Entity.GetAssetsFile("Workshop/Parts.bin", WorkshopMeshes.Read);
+        ModsManager.RegisterHook("FindTerrainCollisionBoxes",this);
         Log.Information("[OpenWorkshop] Loaded modern workshop parts.");
     }
 }
@@ -16,7 +23,13 @@ public sealed class WorkshopLoader : ModLoader {
 public sealed class WorkshopBlock : Block, IRotatableDevice {
     public static int Index = 555;
     public override bool IsIndexDynamic => false;
-    static readonly BoundingBox[] DeckTile = [new(new(0,0,0), new(1,.24f,1))];
+    static readonly BoundingBox[] DeckTile = [new(new(0,0,0), new(1,PlatformSafety.DeckHeight,1))];
+    static readonly BoundingBox[] TrussBox = [new(Vector3.Zero,Vector3.One)];
+    static readonly BoundingBox[][] LatchBoxes = MountedBoxes([
+        new(new(.13f,0,.13f),new(.87f,.11f,.87f)),
+        new(new(.27f,.11f,.27f),new(.73f,.87f,.73f)),
+        new(new(.14f,.87f,.14f),new(.86f,1,.86f))
+    ]);
     static readonly BoundingBox[] Table = [new(new(0, 0, 0), new(1, .47f, 1))];
     static readonly BoundingBox[][] Control = MountedBoxes([new(new(.25f, 0, .24f), new(.75f, .76f, .85f))]);
     static readonly BoundingBox[][] Stop = MountedBoxes([new(new(.25f, 0, .24f), new(.75f, .94f, .97f))]);
@@ -34,7 +47,9 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
     internal static Part Kind(int value) {
         int data = Terrain.ExtractData(value);
         int code = ((data >> 2) & 15) | ((data >> 5) & 16);
-        return code <= (int)Part.Platform ? (Part)code : Part.Roller;
+        // Mount selectors 0..5 retain all old values. Row 7 is the horizontal extension page.
+        if (((data>>6)&7)==7) code+=(int)Part.Turntable;
+        return code <= (int)Part.LiftFan ? (Part)code : Part.Roller;
     }
     // Bits 2..5 keep the saved part ID. Bits 0..1 turn in the mounting plane and
     // bits 6..8 select the supporting surface. Bit 9 extends the part ID without changing existing mounts.
@@ -46,12 +61,21 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
         int surface = (data >> 6) & 7;
         return new Mounting(kind.HasBase() && surface < 6 ? surface*4+turn : turn);
     }
+    // Bits 10..15 are reserved for lesson poses. Keep lock state independent of rotation.
+    internal const int LockBit=1<<16;
+    internal static bool Locked(int value) => Terrain.ExtractContents(value)==Index &&
+        Kind(value)==Part.Latch && (Terrain.ExtractData(value)&LockBit)!=0;
     internal static int Face(int value) => Frame(value).Front;
     internal static int Make(Part kind, int face = 0, int up = 4) => Make(kind,Mounting.For(kind,face,up));
     internal static int Make(Part kind, Mounting frame) {
         int orientation = kind.IsBar() ? (frame.Front == 4 ? 2 : frame.Front & 1) :
             (frame.Index & 3) | (kind.HasBase() ? (frame.Index >> 2) << 6 : 0);
-        int code = (((int)kind & 15) << 2) | (((int)kind & 16) << 5);
+        int ordinal=(int)kind;
+        if (kind>=Part.Turntable) {
+            ordinal-=(int)Part.Turntable;
+            orientation|=7<<6;
+        }
+        int code = ((ordinal & 15) << 2) | ((ordinal & 16) << 5);
         return Terrain.MakeBlockValue(Index,0,code | orientation);
     }
 
@@ -76,6 +100,8 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
         base.Initialize();
         WorkshopMeshes.Initialize();
     }
+    public override bool IsPlaceable_(int value) => Kind(value)!=Part.Spanner && base.IsPlaceable_(value);
+    public override int GetMaxStacking(int value) => Kind(value)==Part.Spanner ? 1 : base.GetMaxStacking(value);
     public override bool IsFaceTransparent(SubsystemTerrain terrain, int face, int value) => true;
     public override bool IsPlacementTransparent_(int value) => true;
     public override bool IsInteractive(SubsystemTerrain terrain, int value) => true;
@@ -109,8 +135,15 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
         drops.Add(new BlockDropValue { Value = Make(Kind(oldValue)), Count = 1 });
     }
     public override BoundingBox[] GetCustomCollisionBoxes(SubsystemTerrain terrain, int value) => Kind(value) switch {
-        Part.Platform => DeckTile,
-        Part.Elevator or Part.Hoist or Part.Traverse => Head,
+        Part.Truss or Part.Carrier => TrussBox,
+        _ when Kind(value).IsVehicle() => TrussBox,
+        Part.PowerDock or Part.ItemDock => Head,
+        _ when Kind(value).IsMobileTool() => Head,
+        Part.Latch => LatchBoxes[Frame(value).Index],
+        Part.Platform or Part.Rack or Part.EndStop => DeckTile,
+        Part.Pulley => Head,
+        _ when Kind(value).IsPlatformDrive() => Head,
+        Part.Elevator => Head,
         Part.Probe or Part.Fork => Control[Frame(value).Index], Part.Stop => Stop[Frame(value).Index], Part.Cable => Cable,
         Part.Drive => DriveBoxes[Frame(value).Index], Part.Shaft => ShaftBoxes[Frame(value).Index], Part.Ram or Part.Timer or Part.Crank or Part.StrokeRod or Part.StampHead or Part.CrushHead => Head,
         Part.Rod or Part.Pushrod => Face(value) switch { 1 => RodX, 4 => RodY, _ => RodZ },
@@ -128,7 +161,7 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
         var kind = Kind(value);
         bool flush = miner.ComponentCreature.ComponentBody.IsCrouching;
         int support = 4;
-        if (kind.HasBase() && !flush && Terrain.ExtractContents(target) == Index) {
+        if (kind.HasBase() && !kind.IsPassive() && !flush && Terrain.ExtractContents(target) == Index) {
             var next = p + Layout.Steps[hit];
             // When extending a bare rod, favour a wall or roof actually touching the new foot.
             foreach (int normal in SupportOrder) {
@@ -148,13 +181,14 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
 
     static readonly int[] SupportOrder = [4,5,0,1,2,3];
     internal static int Placement(Part kind,int hit,Vector3 view,int target,bool flush,int support = 4) {
+        if (kind==Part.Latch) return Make(kind,Mounting.OnSurface(hit,view));
         int block = Terrain.ExtractContents(target);
         int horizontal = Mounting.OnSurface(4,view).Front;
         if (kind.IsBar())
             return Make(kind,hit < 4 || block == Index || block == BaseDeviceBlock.Index ? hit : horizontal);
         if (kind.IsControl() && hit < 4 && block == Index && !Kind(target).IsControl())
             return Make(kind,Layout.Opposite(hit));
-        if (!kind.HasBase()) return Make(kind,horizontal);
+        if (!kind.HasBase() || kind==Part.Truss) return Make(kind,horizontal);
         if (!flush && (block == Index || (block == BaseDeviceBlock.Index && kind == Part.Outlet))) {
             int forward = block == Index ? hit : Layout.Opposite(hit);
             if (block == Index && Kind(target).HasBase()) {
@@ -168,7 +202,7 @@ public sealed class WorkshopBlock : Block, IRotatableDevice {
 
     public override void GenerateTerrainVertices(BlockGeometryGenerator generator, TerrainGeometry geometry,
         int value, int x, int y, int z) {
-        BlockMesh mesh = WorkshopMeshes.Body(Kind(value), Frame(value));
+        BlockMesh mesh = WorkshopMeshes.Body(Kind(value), Frame(value), Locked(value));
         // Ponder meshes each visible section in a separate terrain, without the world's IDrawable.
         if (PonderAssembly.IsSnapshot(value) && generator.Terrain != generator.SubsystemTerrain?.Terrain)
             mesh = PonderAssembly.Mesh(generator.Terrain, new(x, y, z), mesh);

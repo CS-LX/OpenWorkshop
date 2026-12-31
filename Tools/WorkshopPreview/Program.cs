@@ -77,7 +77,7 @@ void Verify() {
             i >= 0 && i < BlocksManager.Blocks.Length) Register((Block)Activator.CreateInstance(type)!, i);
     }
     BlocksManager.LoadBlocksData(ContentManager.Get<string>("BlocksData"));
-    foreach (int i in new[] { AirBlock.Index, ShadowBlock.Index, GraniteBlock.Index, StoneBrickBlock.Index, BasaltBlock.Index, PlanksBlock.Index, ChestBlock.Index, CopperIngotBlock.Index, IronIngotBlock.Index, IronOreChunkBlock.Index, BasaltSlabBlock.Index })
+    foreach (int i in new[] { AirBlock.Index, ShadowBlock.Index, GraniteBlock.Index, DirtBlock.Index, SoilBlock.Index, OakWoodBlock.Index, StoneBrickBlock.Index, BasaltBlock.Index, PlanksBlock.Index, ChestBlock.Index, CopperIngotBlock.Index, IronIngotBlock.Index, IronOreChunkBlock.Index, BasaltSlabBlock.Index })
         BlocksManager.Blocks[i].Initialize();
     if (ponder) {
         // Built-in lessons in the shared RealmEX index also draw host item icons.
@@ -110,7 +110,19 @@ void Verify() {
     XElement xml = null!;
     Read("OpenWorkshop.ier", stream => xml = XElement.Load(stream));
     var reader = new FormattedRecipeReader();
-    var results = xml.Elements().Select(e => ((IECraftingRecipe)reader.Decode(e)!).ResultValue).ToArray();
+    var recipes = xml.Elements().Select(e => (IECraftingRecipe)reader.Decode(e)!).ToArray();
+    var grids = new Dictionary<string,Part>();
+    foreach (var recipe in recipes) {
+        var part=WorkshopBlock.Kind(recipe.ResultValue);
+        foreach (var pattern in recipe.TransformedIngredients) {
+            string grid=string.Join('|',pattern);
+            if (grids.TryGetValue(grid,out var other) && other!=part)
+                throw new Exception($"Shaped recipe conflict: {part} and {other}");
+            grids[grid]=part;
+        }
+    }
+    Console.WriteLine($"PASS {grids.Count} distinct workshop crafting layouts including offsets and mirrors.");
+    var results=recipes.Select(recipe=>recipe.ResultValue).ToArray();
     if (!results.SequenceEqual(block.GetCreativeValues())) throw new Exception("Recipe results do not match creative variants.");
     var plate = (PlateItem)ItemsBlockManager.GetItem("SteelPlate");
     var powder = (OrePowderItem)ItemsBlockManager.GetItem("IronOrePowder");

@@ -1,14 +1,14 @@
 {
   "density": 64,
   "atlas": 2048,
-  "charts": 3588,
-  "closed_parts": 385,
+  "charts": 7401,
+  "closed_parts": 881,
   "groups": {
     "Drive": {
       "objects": 4,
       "faces": 232
     },
-    "Wheel": {
+    "Handwheel": {
       "objects": 4,
       "faces": 340
     },
@@ -375,9 +375,249 @@
     "LiftFoot": {
       "objects": 1,
       "faces": 20
+    },
+    "LiftSaddle": {
+      "objects": 6,
+      "faces": 120
+    },
+    "RackSaddle": {
+      "objects": 4,
+      "faces": 68
+    },
+    "Truss": {
+      "objects": 22,
+      "faces": 440
+    },
+    "Latch": {
+      "objects": 8,
+      "faces": 196
+    },
+    "JawOpen": {
+      "objects": 6,
+      "faces": 120
+    },
+    "JawLocked": {
+      "objects": 6,
+      "faces": 120
+    },
+    "Spanner": {
+      "objects": 6,
+      "faces": 132
+    },
+    "Turntable": {
+      "objects": 12,
+      "faces": 348
+    },
+    "Hinge": {
+      "objects": 16,
+      "faces": 332
+    },
+    "IndexFlange": {
+      "objects": 10,
+      "faces": 344
+    },
+    "Rack": {
+      "objects": 15,
+      "faces": 300
+    },
+    "EndStop": {
+      "objects": 18,
+      "faces": 360
+    },
+    "RackDrive": {
+      "objects": 21,
+      "faces": 456
+    },
+    "RackPinion": {
+      "objects": 5,
+      "faces": 196
+    },
+    "Trolley": {
+      "objects": 11,
+      "faces": 214
+    },
+    "Winch": {
+      "objects": 18,
+      "faces": 396
+    },
+    "Pulley": {
+      "objects": 5,
+      "faces": 96
+    },
+    "Sheave": {
+      "objects": 3,
+      "faces": 164
+    },
+    "WireRope": {
+      "objects": 1,
+      "faces": 20
+    },
+    "Clevis": {
+      "objects": 2,
+      "faces": 66
+    },
+    "Piston": {
+      "objects": 14,
+      "faces": 340
+    },
+    "Tube0": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Tube1": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Tube2": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Tube3": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Tube4": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Tube5": {
+      "objects": 1,
+      "faces": 56
+    },
+    "Tube6": {
+      "objects": 1,
+      "faces": 56
+    },
+    "PistonFace": {
+      "objects": 1,
+      "faces": 44
+    },
+    "Carrier": {
+      "objects": 11,
+      "faces": 268
+    },
+    "DriveKey": {
+      "objects": 3,
+      "faces": 90
+    },
+    "PowerDock": {
+      "objects": 10,
+      "faces": 248
+    },
+    "ItemDock": {
+      "objects": 12,
+      "faces": 216
+    },
+    "Shutter": {
+      "objects": 4,
+      "faces": 80
+    },
+    "Mill": {
+      "objects": 14,
+      "faces": 280
+    },
+    "MillRoll": {
+      "objects": 7,
+      "faces": 196
+    },
+    "Drill": {
+      "objects": 7,
+      "faces": 164
+    },
+    "DrillBit": {
+      "objects": 3,
+      "faces": 392
+    },
+    "Saw": {
+      "objects": 10,
+      "faces": 200
+    },
+    "SawWheel": {
+      "objects": 8,
+      "faces": 388
+    },
+    "Grab": {
+      "objects": 8,
+      "faces": 148
+    },
+    "Finger": {
+      "objects": 3,
+      "faces": 60
+    },
+    "Tiller": {
+      "objects": 8,
+      "faces": 148
+    },
+    "HoeArm": {
+      "objects": 1,
+      "faces": 20
+    },
+    "HoeDrop": {
+      "objects": 1,
+      "faces": 32
+    },
+    "HoeCollar": {
+      "objects": 1,
+      "faces": 32
+    },
+    "Tines": {
+      "objects": 6,
+      "faces": 62
+    },
+    "Helm": {
+      "objects": 27,
+      "faces": 537
+    },
+    "Motor": {
+      "objects": 12,
+      "faces": 340
+    },
+    "MotorFan": {
+      "objects": 8,
+      "faces": 109
+    },
+    "Wheel": {
+      "objects": 4,
+      "faces": 164
+    },
+    "Steering": {
+      "objects": 14,
+      "faces": 340
+    },
+    "KingPin": {
+      "objects": 1,
+      "faces": 32
+    },
+    "RoadTire": {
+      "objects": 41,
+      "faces": 520
+    },
+    "Pontoon": {
+      "objects": 19,
+      "faces": 348
+    },
+    "Propeller": {
+      "objects": 7,
+      "faces": 324
+    },
+    "Screw": {
+      "objects": 9,
+      "faces": 136
+    },
+    "LiftFan": {
+      "objects": 5,
+      "faces": 224
+    },
+    "Impeller": {
+      "objects": 13,
+      "faces": 176
+    },
+    "Rudder": {
+      "objects": 2,
+      "faces": 52
     }
   },
-  "polygons": 7951,
+  "polygons": 14749,
   "max_relative_uv_error": 0.0003555,
   "nonmanifold_edges": 0,
   "overlapping_chart_bounds": 0

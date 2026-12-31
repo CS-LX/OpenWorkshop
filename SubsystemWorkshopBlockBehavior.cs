@@ -12,7 +12,8 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
     PlatformTransport? m_platforms;
     SubsystemPickables m_pickables = null!;
     SubsystemGameInfo m_info = null!;
-    public UpdateOrder UpdateOrder => UpdateOrder.Default;
+    // Check clearances before the host advances its moving sets at Default.
+    public UpdateOrder UpdateOrder => (UpdateOrder)(-1);
     public int[] DrawOrders { get; } = [11];
 
     public override void Load(ValuesDictionary data) {
@@ -27,12 +28,15 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
                 p => terrain.IsCellValid(p) && terrain.GetChunkAtCell(p.X,p.Z) is { State: > TerrainChunkState.InvalidContents4 }
                     ? terrain.GetCellValue(p) : null,
                 (p,value) => SubsystemTerrain.ChangeCell(p.X,p.Y,p.Z,value),
-                (p,value) => m_pickables.AddPickable(Make(Kind(value)),1,new Vector3(p)+new Vector3(.5f),Vector3.Zero,null));
+                (p,value) => m_pickables.AddPickable(Terrain.ExtractContents(value)==WorkshopBlock.Index
+                    ? Make(Kind(value)) : Terrain.ReplaceLight(value,0),1,new Vector3(p)+new Vector3(.5f),Vector3.Zero,null));
+            m_platforms.LoadVehicles(data);
         }
         foreach (Station station in WorkshopState.Read(data)) m_sleeping[station.Position] = station;
     }
     public override void Save(ValuesDictionary data) {
         base.Save(data);
+        m_platforms?.SaveVehicles(data);
         WorkshopState.Write(data, m_line.Stations.Concat(m_sleeping.Values));
     }
     public override void Dispose() {
@@ -41,9 +45,15 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
     }
     public void Update(float dt) {
         m_line.Advance(dt);
-        m_platforms?.Update();
+        m_platforms?.Update(dt);
     }
-    public void Draw(Camera camera, int order) => m_renderer.Draw(camera, m_line);
+    internal void QuerySwing(BoundingBox bounds,DynamicArray<ComponentBody.CollisionBox> result) =>
+        m_platforms?.QuerySwing(bounds,result);
+
+    public void Draw(Camera camera, int order) {
+        m_platforms?.SyncPoses();
+        m_renderer.Draw(camera, m_line, m_platforms);
+    }
 
     public override void OnBlockGenerated(int value, int x, int y, int z, bool isLoaded) => Attach(value, new(x, y, z), isLoaded);
     public override void OnBlockAdded(int value, int oldValue, int x, int y, int z) => Attach(value, new(x, y, z));
@@ -113,15 +123,45 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
             if (tool is WorkshopBlock && Kind(value) == station.Kind)
                 SubsystemTerrain.ChangeCell(p.X, p.Y, p.Z, tool.GetNextDirection(value, reverse));
         });
+        if (StructureAssembly.Is(controls.Held,Part.Spanner) && m_platforms!=null &&
+            (station.Kind.IsPlatformDrive() || station.Kind is Part.Truss or Part.Latch or Part.Platform)) {
+            var report=m_platforms.UseSpanner(station,out int count,out int mass);
+            string text=Label("Platform"+report);
+            if (report==PlatformCommand.Ready) text=string.Format(text,count,mass,StructureAssembly.MaxMass);
+            player.ComponentGui.DisplaySmallMessage(text,Color.White,false,false);
+            AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            return true;
+        }
+        if (controls.Held==0 && station.Kind==Part.Helm && m_platforms!=null) {
+            var status=m_platforms.Launch(station,player.PlayerData.PlayerIndex,out _,player);
+            player.ComponentGui.DisplaySmallMessage(Label("Platform"+status),Color.White,false,false);
+            AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            return true;
+        }
         Interaction intent = controls.Intent(ray.CellFace.Face);
         if (intent == Interaction.PassThrough) return false;
         if (intent == Interaction.Panel && controls.Held == 0 && station.Kind.IsPlatformDrive() &&
-            m_platforms != null && (ray.CellFace.Face == 4 || ray.CellFace.Face == Layout.Opposite(station.Face))) {
-            string command=m_platforms.Command(station,ray.CellFace.Face != 4);
+            m_platforms != null && (station.Kind.UsesDirectDriveControl() ||
+                ray.CellFace.Face == 4 || ray.CellFace.Face == Layout.Opposite(station.Face))) {
+            // A top-mounted frame can completely cover the top of a turntable or trolley.
+            var command=m_platforms.Command(station,ray.CellFace.Face == Layout.Opposite(station.Face));
             string message=Label("Platform"+command);
-            if (command=="Range") message += $" {station.Range} {Label("PlatformUnits")}";
+            if (command==PlatformCommand.Range) message += $" {station.Range} {Label("PlatformUnits")}";
+            if (command==PlatformCommand.Angle) message += $" {90*station.Range}°";
             player.ComponentGui.DisplaySmallMessage(message,Color.White,false,false);
             AudioManager.PlaySound("Audio/ButtonClick",1,0,0);
+            return true;
+        }
+        if (!station.Kind.HasPanel()) {
+            if (controls.Held!=0) return false;
+            string hint=Label("Hint"+station.Kind);
+            if (station.Kind>=Part.Carrier) {
+                var driven=station.Kind==Part.PowerDock ? m_line.At(station.Forward) : station;
+                if (driven?.State==Condition.Conflict) hint=Label("DockConflict");
+                else if (driven is { Speed:>0 } && (station.Kind!=Part.PowerDock || driven.Kind==Part.Carrier))
+                    hint=$"{Label("UiRunning")}  {driven.Speed*60:0} rpm";
+            }
+            player.ComponentGui.DisplaySmallMessage(hint,Color.White,false,false);
             return true;
         }
         if (intent == Interaction.Panel && controls.Held == 0 && ray.CellFace.Face == 4 &&

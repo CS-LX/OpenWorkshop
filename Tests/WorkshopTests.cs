@@ -818,7 +818,9 @@ public sealed partial class WorkshopTests {
 
     [Fact] public void OldBlockValuesAndIdleMountsRoundTripWithoutChangingKinds() {
         foreach (var kind in Enum.GetValues<Part>()) {
-            Assert.Equal((int)kind < 16 ? (int)kind << 2 : 512 + ((int)kind - 16) * 4,Game.Terrain.ExtractData(WorkshopBlock.Make(kind)));
+            int original=(int)kind;
+            int data=original switch { <16 => original*4, <31 => 512+(original-16)*4, <47 => 448+(original-31)*4, _ => 960+(original-47)*4 };
+            Assert.Equal(data,Game.Terrain.ExtractData(WorkshopBlock.Make(kind)));
             foreach (var frame in Mounting.All(kind)) {
                 int value = WorkshopBlock.Make(kind,frame);
                 Assert.Equal(kind,WorkshopBlock.Kind(value));

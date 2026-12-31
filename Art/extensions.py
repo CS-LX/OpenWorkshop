@@ -40,7 +40,7 @@ for z in (0,.46):
 start('CrankSlide')
 casing('Sliding block',(0,0,0),.21,.168,.078,'petrol','metal')
 start('StrokePin')
-lathe('Piston',(0,0,.25),'Z',[(-.25,.041),(.25,.041)],'machined')
+lathe('Stroke piston',(0,0,.25),'Z',[(-.25,.041),(.25,.041)],'machined')
 start('StrokeRod')
 for z in (-.27,.27):
     casing('Guide sole',(0,.048,z),.58,.096,.279,'iron','steel')
@@ -148,3 +148,17 @@ for i in range(4):
     casing('Wiper band',(0,0,.97),w+.015,w+.015,.057,'iron','iron')
 start('LiftFoot')
 casing('Heel',(0,.103,.76),.265,.182,.541,'iron','steel')
+
+# The last stage seats against the deck over a broad plate. Shoulder and socket
+# travel with that plate, so the load path remains legible from the underside.
+start('LiftSaddle')
+casing('Spreader',(0,-.029,0),.764,.078,.564,'steel','zinc')
+lathe('Piston seat',(0,-.118,0),'Y',[(-.063,.104),(.002,.104),(.052,.171)],'petrol',('rim','steel'),12)
+for x in (-.301,.301):
+    for z in (-.199,.199):
+        fastener((x,-.071,z))
+start('RackSaddle')
+casing('Drawbar plate',(0,.122,-.031),.599,.196,.088,'steel','zinc',.013)
+casing('Tongue',(0,.122,-.113),.187,.174,.158,'petrol','steel',.013)
+for x in (-.232,.232):
+    fastener((x,.122,-.078),'Z')

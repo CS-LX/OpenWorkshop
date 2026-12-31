@@ -1,0 +1,5 @@
+motionBench("piston", "Piston", 1);
+cue("fit", 8, 8, () => frameSpan(8, 1));
+cue("run", 7, 8, () => travelUnit("Piston", 1, 3, false), watch);
+cue("return", 7, 8, () => travelUnit("Piston", 1, 3, true), clear);
+done(8, 8);

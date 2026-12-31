@@ -30,6 +30,13 @@
     <Block Id="hoist" CraftingId="owhoist" />
     <Block Id="traverse" CraftingId="owtraverse" />
     <Block Id="platform" CraftingId="owplatform" />
+    <Block Id="truss" CraftingId="owtruss" />
+    <Block Id="latch" CraftingId="owlatch" />
+    <Block Id="spanner" CraftingId="owspanner" />
+    <Block Id="pTruss" CraftingId="owtruss" DataOffset="1024" />
+    <Block Id="pLatch" CraftingId="owlatch" DataOffset="1024" />
+    <Block Id="pLocked" CraftingId="owlatch" DataOffset="66560" />
+    <Block Id="timber" CraftingId="planks" />
     <!-- In the isolated mesh only: 1024 * (1 + pose), plus the normal orientation. -->
     <Block Id="webWaiting" CraftingId="owbelt" DataOffset="2049" />
     <Block Id="rollerWest" CraftingId="owroller" DataOffset="1027" />
@@ -156,6 +163,146 @@
     <Block Id="rack6" CraftingId="owtraverse" DataOffset="7169" />
     <Block Id="rack7" CraftingId="owtraverse" DataOffset="8193" />
     <Block Id="rack8" CraftingId="owtraverse" DataOffset="9217" />
+    <Block Id="turntable" CraftingId="owturntable" />
+    <Block Id="unitTurntable0" CraftingId="owturntable" DataOffset="1025" />
+    <Block Id="unitTurntable1" CraftingId="owturntable" DataOffset="2049" />
+    <Block Id="unitTurntable2" CraftingId="owturntable" DataOffset="3073" />
+    <Block Id="unitTurntable3" CraftingId="owturntable" DataOffset="4097" />
+    <Block Id="unitTurntable4" CraftingId="owturntable" DataOffset="5121" />
+    <Block Id="hinge" CraftingId="owhinge" />
+    <Block Id="unitHinge0" CraftingId="owhinge" DataOffset="1025" />
+    <Block Id="unitHinge1" CraftingId="owhinge" DataOffset="2049" />
+    <Block Id="unitHinge2" CraftingId="owhinge" DataOffset="3073" />
+    <Block Id="unitHinge3" CraftingId="owhinge" DataOffset="4097" />
+    <Block Id="unitHinge4" CraftingId="owhinge" DataOffset="5121" />
+    <Block Id="rackdrive" CraftingId="owrackdrive" />
+    <Block Id="unitRackDrive0" CraftingId="owrackdrive" DataOffset="1025" />
+    <Block Id="unitRackDrive1" CraftingId="owrackdrive" DataOffset="2049" />
+    <Block Id="unitRackDrive2" CraftingId="owrackdrive" DataOffset="3073" />
+    <Block Id="unitRackDrive3" CraftingId="owrackdrive" DataOffset="4097" />
+    <Block Id="unitRackDrive4" CraftingId="owrackdrive" DataOffset="5121" />
+    <Block Id="unitRackDrive5" CraftingId="owrackdrive" DataOffset="6145" />
+    <Block Id="unitRackDrive6" CraftingId="owrackdrive" DataOffset="7169" />
+    <Block Id="unitRackDrive7" CraftingId="owrackdrive" DataOffset="8193" />
+    <Block Id="unitRackDrive8" CraftingId="owrackdrive" DataOffset="9217" />
+    <Block Id="unitRackDrive9" CraftingId="owrackdrive" DataOffset="10241" />
+    <Block Id="unitRackDrive10" CraftingId="owrackdrive" DataOffset="11265" />
+    <Block Id="unitRackDrive11" CraftingId="owrackdrive" DataOffset="12289" />
+    <Block Id="unitRackDrive12" CraftingId="owrackdrive" DataOffset="13313" />
+    <Block Id="rack" CraftingId="owrack" />
+    <Block Id="unitRack0" CraftingId="owrack" DataOffset="1025" />
+    <Block Id="endstop" CraftingId="owendstop" />
+    <Block Id="unitEndStop0" CraftingId="owendstop" DataOffset="1025" />
+    <Block Id="winch" CraftingId="owwinch" />
+    <Block Id="unitWinch0" CraftingId="owwinch" DataOffset="1025" />
+    <Block Id="unitWinch1" CraftingId="owwinch" DataOffset="2049" />
+    <Block Id="unitWinch2" CraftingId="owwinch" DataOffset="3073" />
+    <Block Id="unitWinch3" CraftingId="owwinch" DataOffset="4097" />
+    <Block Id="unitWinch4" CraftingId="owwinch" DataOffset="5121" />
+    <Block Id="unitWinch5" CraftingId="owwinch" DataOffset="6145" />
+    <Block Id="unitWinch6" CraftingId="owwinch" DataOffset="7169" />
+    <Block Id="unitWinch7" CraftingId="owwinch" DataOffset="8193" />
+    <Block Id="unitWinch8" CraftingId="owwinch" DataOffset="9217" />
+    <Block Id="unitWinch9" CraftingId="owwinch" DataOffset="10241" />
+    <Block Id="unitWinch10" CraftingId="owwinch" DataOffset="11265" />
+    <Block Id="unitWinch11" CraftingId="owwinch" DataOffset="12289" />
+    <Block Id="unitWinch12" CraftingId="owwinch" DataOffset="13313" />
+    <Block Id="pulley" CraftingId="owpulley" />
+    <Block Id="unitPulley0" CraftingId="owpulley" DataOffset="1025" />
+    <Block Id="piston" CraftingId="owpiston" />
+    <Block Id="unitPiston0" CraftingId="owpiston" DataOffset="1025" />
+    <Block Id="unitPiston1" CraftingId="owpiston" DataOffset="2049" />
+    <Block Id="unitPiston2" CraftingId="owpiston" DataOffset="3073" />
+    <Block Id="unitPiston3" CraftingId="owpiston" DataOffset="4097" />
+    <Block Id="unitPiston4" CraftingId="owpiston" DataOffset="5121" />
+    <Block Id="unitPiston5" CraftingId="owpiston" DataOffset="6145" />
+    <Block Id="unitPiston6" CraftingId="owpiston" DataOffset="7169" />
+    <Block Id="unitPiston7" CraftingId="owpiston" DataOffset="8193" />
+    <Block Id="unitPiston8" CraftingId="owpiston" DataOffset="9217" />
+    <Block Id="unitPiston9" CraftingId="owpiston" DataOffset="10241" />
+    <Block Id="unitPiston10" CraftingId="owpiston" DataOffset="11265" />
+    <Block Id="unitPiston11" CraftingId="owpiston" DataOffset="12289" />
+    <Block Id="unitPiston12" CraftingId="owpiston" DataOffset="13313" />
+    <Block Id="fieldgranite" CraftingId="granite" />
+    <Block Id="logStock" CraftingId="wood" />
+    <Block Id="fielddirt" CraftingId="dirt" />
+    <Block Id="fieldsoil" CraftingId="soil" />
+    <Block Id="carrier" CraftingId="owcarrier" />
+    <Block Id="mobCarrier0" CraftingId="owcarrier" DataOffset="1024" />
+    <Block Id="mobCarrier1" CraftingId="owcarrier" DataOffset="2048" />
+    <Block Id="mobCarrier2" CraftingId="owcarrier" DataOffset="3072" />
+    <Block Id="mobCarrier3" CraftingId="owcarrier" DataOffset="4096" />
+    <Block Id="mobCarrier4" CraftingId="owcarrier" DataOffset="5120" />
+    <Block Id="powerdock" CraftingId="owpowerdock" />
+    <Block Id="mobPowerDock0" CraftingId="owpowerdock" DataOffset="1027" />
+    <Block Id="mobPowerDock1" CraftingId="owpowerdock" DataOffset="2051" />
+    <Block Id="mobPowerDock2" CraftingId="owpowerdock" DataOffset="3075" />
+    <Block Id="mobPowerDock3" CraftingId="owpowerdock" DataOffset="4099" />
+    <Block Id="mobPowerDock4" CraftingId="owpowerdock" DataOffset="5123" />
+    <Block Id="itemdock" CraftingId="owitemdock" />
+    <Block Id="mobItemDock0" CraftingId="owitemdock" DataOffset="1027" />
+    <Block Id="mobItemDock1" CraftingId="owitemdock" DataOffset="2051" />
+    <Block Id="mobItemDock2" CraftingId="owitemdock" DataOffset="3075" />
+    <Block Id="mobItemDock3" CraftingId="owitemdock" DataOffset="4099" />
+    <Block Id="mobItemDock4" CraftingId="owitemdock" DataOffset="5123" />
+    <Block Id="mill" CraftingId="owmill" />
+    <Block Id="mobMill0" CraftingId="owmill" DataOffset="1024" />
+    <Block Id="mobMill1" CraftingId="owmill" DataOffset="2048" />
+    <Block Id="mobMill2" CraftingId="owmill" DataOffset="3072" />
+    <Block Id="mobMill3" CraftingId="owmill" DataOffset="4096" />
+    <Block Id="mobMill4" CraftingId="owmill" DataOffset="5120" />
+    <Block Id="drill" CraftingId="owdrill" />
+    <Block Id="mobDrill0" CraftingId="owdrill" DataOffset="1024" />
+    <Block Id="mobDrill1" CraftingId="owdrill" DataOffset="2048" />
+    <Block Id="mobDrill2" CraftingId="owdrill" DataOffset="3072" />
+    <Block Id="mobDrill3" CraftingId="owdrill" DataOffset="4096" />
+    <Block Id="mobDrill4" CraftingId="owdrill" DataOffset="5120" />
+    <Block Id="saw" CraftingId="owsaw" />
+    <Block Id="mobSaw0" CraftingId="owsaw" DataOffset="1024" />
+    <Block Id="mobSaw1" CraftingId="owsaw" DataOffset="2048" />
+    <Block Id="mobSaw2" CraftingId="owsaw" DataOffset="3072" />
+    <Block Id="mobSaw3" CraftingId="owsaw" DataOffset="4096" />
+    <Block Id="mobSaw4" CraftingId="owsaw" DataOffset="5120" />
+    <Block Id="grab" CraftingId="owgrab" />
+    <Block Id="mobGrab0" CraftingId="owgrab" DataOffset="1024" />
+    <Block Id="mobGrab1" CraftingId="owgrab" DataOffset="2048" />
+    <Block Id="mobGrab2" CraftingId="owgrab" DataOffset="3072" />
+    <Block Id="mobGrab3" CraftingId="owgrab" DataOffset="4096" />
+    <Block Id="mobGrab4" CraftingId="owgrab" DataOffset="5120" />
+    <Block Id="tiller" CraftingId="owtiller" />
+    <Block Id="mobTiller0" CraftingId="owtiller" DataOffset="1024" />
+    <Block Id="mobTiller1" CraftingId="owtiller" DataOffset="2048" />
+    <Block Id="mobTiller2" CraftingId="owtiller" DataOffset="3072" />
+    <Block Id="mobTiller3" CraftingId="owtiller" DataOffset="4096" />
+    <Block Id="mobTiller4" CraftingId="owtiller" DataOffset="5120" />
+    <Block Id="helm" CraftingId="owhelm" />
+    <Block Id="rigHelm0" CraftingId="owhelm" DataOffset="1024" />
+    <Block Id="rigHelm1" CraftingId="owhelm" DataOffset="2048" />
+    <Block Id="rigHelm2" CraftingId="owhelm" DataOffset="3072" />
+    <Block Id="motor" CraftingId="owmotor" />
+    <Block Id="rigMotor0" CraftingId="owmotor" DataOffset="1024" />
+    <Block Id="rigMotor1" CraftingId="owmotor" DataOffset="2048" />
+    <Block Id="rigMotor2" CraftingId="owmotor" DataOffset="3072" />
+    <Block Id="wheel" CraftingId="owwheel" />
+    <Block Id="rigWheel0" CraftingId="owwheel" DataOffset="1024" />
+    <Block Id="rigWheel1" CraftingId="owwheel" DataOffset="2048" />
+    <Block Id="rigWheel2" CraftingId="owwheel" DataOffset="3072" />
+    <Block Id="steering" CraftingId="owsteering" />
+    <Block Id="rigSteering0" CraftingId="owsteering" DataOffset="1024" />
+    <Block Id="rigSteering1" CraftingId="owsteering" DataOffset="2048" />
+    <Block Id="rigSteering2" CraftingId="owsteering" DataOffset="3072" />
+    <Block Id="propeller" CraftingId="owpropeller" />
+    <Block Id="rigPropeller0" CraftingId="owpropeller" DataOffset="1024" />
+    <Block Id="rigPropeller1" CraftingId="owpropeller" DataOffset="2048" />
+    <Block Id="rigPropeller2" CraftingId="owpropeller" DataOffset="3072" />
+    <Block Id="pontoon" CraftingId="owpontoon" />
+    <Block Id="rigPontoon0" CraftingId="owpontoon" DataOffset="1024" />
+    <Block Id="rigPontoon1" CraftingId="owpontoon" DataOffset="2048" />
+    <Block Id="rigPontoon2" CraftingId="owpontoon" DataOffset="3072" />
+    <Block Id="liftfan" CraftingId="owliftfan" />
+    <Block Id="rigLiftFan0" CraftingId="owliftfan" DataOffset="1024" />
+    <Block Id="rigLiftFan1" CraftingId="owliftfan" DataOffset="2048" />
+    <Block Id="rigLiftFan2" CraftingId="owliftfan" DataOffset="3072" />
   </Palette>
   <Tag Id="workshop" Text="tag.workshop" />
 
@@ -230,4 +377,59 @@
       Tags="workshop" Subjects="traverse" Series="platforms" Order="820" />
   <Tutorial Id="platform" Text="chapter.platform" Script="platform.pjs" Includes="workshop.common.pjs"
       Tags="workshop" Subjects="platform" Series="platforms" Order="830" />
+  <Tutorial Id="truss" Text="chapter.truss" Script="truss.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="truss" Series="platforms" Order="840" />
+  <Tutorial Id="latch" Text="chapter.latch" Script="latch.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="latch" Series="platforms" Order="850" />
+  <Tutorial Id="spanner" Text="chapter.spanner" Script="spanner.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="spanner" Series="platforms" Order="860" />
+  <Series Id="motion" Text="series.motion" Order="180" />
+  <Tutorial Id="turntable" Text="chapter.turntable" Script="turntable.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="turntable" Series="motion" Order="910" />
+  <Tutorial Id="hinge" Text="chapter.hinge" Script="hinge.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="hinge" Series="motion" Order="920" />
+  <Tutorial Id="rackdrive" Text="chapter.rackdrive" Script="rackdrive.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="rackdrive" Series="motion" Order="930" />
+  <Tutorial Id="rack" Text="chapter.rack" Script="rack.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="rack" Series="motion" Order="940" />
+  <Tutorial Id="endstop" Text="chapter.endstop" Script="endstop.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="endstop" Series="motion" Order="950" />
+  <Tutorial Id="winch" Text="chapter.winch" Script="winch.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="winch" Series="motion" Order="960" />
+  <Tutorial Id="pulley" Text="chapter.pulley" Script="pulley.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="pulley" Series="motion" Order="970" />
+  <Tutorial Id="piston" Text="chapter.piston" Script="piston.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="piston" Series="motion" Order="980" />
+  <Series Id="mobile" Text="series.mobile" Order="190" />
+  <Tutorial Id="carrier" Text="chapter.carrier" Script="carrier.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="carrier" Series="mobile" Order="1000" />
+  <Tutorial Id="powerdock" Text="chapter.powerdock" Script="powerdock.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="powerdock" Series="mobile" Order="1010" />
+  <Tutorial Id="itemdock" Text="chapter.itemdock" Script="itemdock.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="itemdock" Series="mobile" Order="1020" />
+  <Tutorial Id="mill" Text="chapter.mill" Script="mill.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="mill" Series="mobile" Order="1030" />
+  <Tutorial Id="drill" Text="chapter.drill" Script="drill.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="drill" Series="mobile" Order="1040" />
+  <Tutorial Id="saw" Text="chapter.saw" Script="saw.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="saw" Series="mobile" Order="1050" />
+  <Tutorial Id="grab" Text="chapter.grab" Script="grab.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="grab" Series="mobile" Order="1060" />
+  <Tutorial Id="tiller" Text="chapter.tiller" Script="tiller.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="tiller" Series="mobile" Order="1070" />
+  <Series Id="vehicles" Text="series.vehicles" Order="200" />
+  <Tutorial Id="helm" Text="chapter.helm" Script="helm.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="helm" Series="vehicles" Order="1100" />
+  <Tutorial Id="motor" Text="chapter.motor" Script="motor.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="motor" Series="vehicles" Order="1110" />
+  <Tutorial Id="wheel" Text="chapter.wheel" Script="wheel.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="wheel" Series="vehicles" Order="1120" />
+  <Tutorial Id="steering" Text="chapter.steering" Script="steering.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="steering" Series="vehicles" Order="1130" />
+  <Tutorial Id="propeller" Text="chapter.propeller" Script="propeller.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="propeller" Series="vehicles" Order="1140" />
+  <Tutorial Id="pontoon" Text="chapter.pontoon" Script="pontoon.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="pontoon" Series="vehicles" Order="1150" />
+  <Tutorial Id="liftfan" Text="chapter.liftfan" Script="liftfan.pjs" Includes="workshop.common.pjs"
+      Tags="workshop" Subjects="liftfan" Series="vehicles" Order="1160" />
 </PonderPack>

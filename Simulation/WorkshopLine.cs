@@ -22,7 +22,9 @@ internal sealed class WorkshopLine(ILineWorld world) {
     public Station? At(Point3 point) => m_cells.GetValueOrDefault(point);
     public Station? ToolAt(Point3 bed) => m_heads.GetValueOrDefault(bed);
     public bool Conflicted(Point3 bed) => m_conflicts.Contains(bed);
+    public int Revision { get; private set; }
     public void Add(Station station) {
+        Revision++;
         m_cells.Add(station.Position, station);
         if (station.Kind == Part.Outlet) world.SetOutlet(station, true);
         m_dirty = true;
@@ -30,6 +32,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
 
     public Station? Remove(Point3 point) {
         if (!m_cells.Remove(point, out Station? removed)) return null;
+        Revision++;
         if (removed.Kind == Part.Outlet) world.SetOutlet(removed, false);
         m_dirty = true;
         return removed;
@@ -37,6 +40,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
 
     public void Rotate(Station station, int face, int? up = null) {
         if (station.Kind == Part.Outlet) world.SetOutlet(station, false);
+        Revision++;
         station.Turn(face,up);
         if (station.Kind == Part.Outlet) world.SetOutlet(station, true);
         m_dirty = true;
@@ -75,9 +79,9 @@ internal sealed class WorkshopLine(ILineWorld world) {
 
         bool Faces(Station source, Station dest) => dest.Kind.IsTable() &&
             (source.Forward == dest.Position ||
-             source.Kind == Part.Junction && source.Position + Layout.Steps[source.Side] == dest.Position ||
-             source.Kind == Part.Roller && ToolAt(source.Position) is { } head &&
-             source.Position + Layout.Steps[head.Face] == dest.Position);
+             (source.Kind == Part.Junction && source.Position + Layout.Steps[source.Side] == dest.Position) ||
+             (source.Kind == Part.Roller && ToolAt(source.Position) is { } head &&
+                 source.Position + Layout.Steps[head.Face] == dest.Position));
     }
 
     // There is one moving surface per straight run. A new end inherits the running web's
@@ -169,7 +173,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
         foreach (var open in m_open) {
             int rear = Layout.Opposite(open.Face);
             if (At(open.Forward) is not { } far ||
-                !(far.Accepts(rear) || far.Coupling == Coupling.Neutral && far.Face == rear)) continue;
+                !(far.Accepts(rear) || (far.Coupling == Coupling.Neutral && far.Face == rear))) continue;
             open.FreePorts |= 1 << open.Face;
             far.FreePorts |= 1 << rear;
         }
@@ -178,7 +182,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
         // power-of-two ratio. Comparing integer exponents also catches contradictory loops.
         foreach (Station node in m_cells.Values.OrderBy(s => s.Kind != Part.Drive)
             .ThenBy(s => s.Position.X).ThenBy(s => s.Position.Z).ThenBy(s => s.Position.Y)) {
-            if (node.Kind.IsControl() || !seen.Add(node.Position)) continue;
+            if (node.Kind.IsControl() || node.Kind.IsPassive() || !seen.Add(node.Position)) continue;
             var train = new DriveTrain();
             m_trains.Add(train);
             node.GearExponent = 0;
@@ -256,7 +260,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
                 float delta = Step * bed.Speed * 9;
                 bed.GateAngle += Math.Clamp(target - bed.GateAngle, -delta, delta);
             }
-            if (bed.Kind == Part.Feeder && !bed.Interlocked && !bed.Busy && m_poll == 0) {
+            if (bed is { Kind: Part.Feeder, Interlocked: false, Busy: false } && m_poll == 0) {
                 Point3 rear = bed.Position - Layout.Steps[bed.Face];
                 if (At(rear) == null) bed.TryLoad(world.TakeOne(rear), bed.Face);
             }
@@ -277,12 +281,12 @@ internal sealed class WorkshopLine(ILineWorld world) {
                 bed.Travel = 0;
             }
             // The stop holds the workpiece. The web and the rest of the line can keep moving.
-            if (bed.Interlocked && !bed.Released) {
+            if (bed is { Interlocked: true, Released: false }) {
                 bed.State = Condition.Held;
                 continue;
             }
             if (!bed.Released && !AtCenter(bed)) continue;
-            if (bed.NeedsTool && bed.Travel == 0 && bed.Hits > 0 && ToolAt(bed.Position) is { Extension: > 0.42f }) {
+            if (bed.NeedsTool && bed is { Travel: 0, Hits: > 0 } && ToolAt(bed.Position) is { Extension: > 0.42f }) {
                 bed.State = Condition.Working;
                 continue;
             }
@@ -296,7 +300,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
                 continue;
             }
             // Preserve only this crossing's residual distance, never accumulate it while blocked.
-            bed.Overrun = bed.Kind == Part.Belt && bed.JoinedFront && bed.Travel < .5f
+            bed.Overrun = bed is { Kind: Part.Belt, JoinedFront: true, Travel: < .5f }
                 ? Math.Max(0, bed.Travel + travel - .5f) : 0;
             bed.Travel = Math.Min(bed.Handoff, bed.Travel + travel);
             if (bed.Travel >= bed.Handoff) m_ready.Add(bed);
@@ -329,7 +333,7 @@ internal sealed class WorkshopLine(ILineWorld world) {
             bed.Handoff = At(bed.Destination)?.Kind.IsTable() == true ? .5f : Layout.EndStop;
         }
         Station? head = ToolAt(bed.Position);
-        if (bed.NeedsTool || bed.Kind == Part.Roller && head != null) {
+        if (bed.NeedsTool || (bed.Kind == Part.Roller && head != null)) {
             if (m_conflicts.Contains(bed.Position)) {
                 bed.State = Condition.Conflict;
                 return false;

@@ -1,0 +1,8 @@
+frameBench("latch");
+cue("fit", 8, 8, () => {
+    seat(8, 8, "pLatch", 2);
+    seat(8, 8, "timber", 3);
+}, fit, 126, 2);
+cue("grip", 8, 8, () => lockAt(8, 8, true), watch, 126, 2);
+cue("move", 7, 8, () => runFrame(8, 3), clear);
+done(10, 8);

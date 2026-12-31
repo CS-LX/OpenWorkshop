@@ -23,7 +23,10 @@ internal static class MotionPreview {
             line.Add(part);
             return part;
         }
-        void Shoot(string name, Vector3 offset, Vector3 target, float width, IMovingBlockSet? platform = null) {
+        Dictionary<Point3,int>? surroundings=null;
+        VehicleBody? vehicle=null;
+        void Shoot(string name, Vector3 offset, Vector3 target, float width, IMovingBlockSet? platform = null,
+            ComponentBody? passenger = null, Point3? obstacle = null) {
             Display.Clear(new Color(43,51,55),1,0);
             env.BillboardDirection = -Vector3.Normalize(offset);
             foreach (var s in line.Stations) {
@@ -36,10 +39,47 @@ internal static class MotionPreview {
                 if (s.Busy) WorkshopRenderer.DrawItem(batch,s,line,env);
             }
             if (platform != null) foreach (var block in platform.Blocks) {
-                seen.Add(WorkshopBlock.Kind(block.Value));
-                Matrix loc=Matrix.CreateTranslation(platform.Position+new Vector3(block.Offset));
-                BlocksManager.DrawMeshBlock(batch,WorkshopMeshes.Body(Part.Platform,WorkshopBlock.Frame(block.Value)),
-                    WorkshopMeshes.Skin,Color.White,1,ref loc,env);
+                var position=platform.Position+new Vector3(block.Offset);
+                int id=Terrain.ExtractContents(block.Value);
+                if (id==WorkshopBlock.Index) {
+                    Part kind=WorkshopBlock.Kind(block.Value);
+                    seen.Add(kind);
+                    Matrix loc=Matrix.CreateTranslation(position);
+                    BlocksManager.DrawMeshBlock(batch,WorkshopMeshes.Body(kind,WorkshopBlock.Frame(block.Value),WorkshopBlock.Locked(block.Value)),
+                        WorkshopMeshes.Skin,Color.White,1,ref loc,env);
+                } else {
+                    var loc=Matrix.CreateTranslation(position+new Vector3(.5f));
+                    BlocksManager.Blocks[id].DrawBlock(batch,block.Value,Color.White,1,ref loc,env);
+                }
+            }
+            if (surroundings!=null) foreach (var (p,v) in surroundings) {
+                if (VehicleBody.Water(v)) {
+                    var a=new Vector3(p)+Vector3.UnitY;
+                    var b=a+Vector3.UnitX;
+                    var c=b+Vector3.UnitZ;
+                    var d=a+Vector3.UnitZ;
+                    var blue=new Color(22,61,78,137);
+                    var water=batch.FlatBatch(1,DepthStencilState.DepthRead,RasterizerState.CullNoneScissor,BlendState.AlphaBlend);
+                    water.QueueQuad(a,b,c,d,blue);
+                    water.QueueLine(a,b,new Color(48,86,95,90));
+                    continue;
+                }
+                var matrix=Matrix.CreateTranslation(new Vector3(p)+new Vector3(.5f));
+                BlocksManager.Blocks[Terrain.ExtractContents(v)].DrawBlock(batch,v,Color.White,1,ref matrix,env);
+            }
+            if (vehicle!=null) {
+                foreach (var s in vehicle.Grid.Modules) seen.Add(s.Kind);
+                WorkshopRenderer.DrawVehicle(batch,vehicle,line,env,poses);
+            }
+            if (passenger!=null) {
+                DrawProbe(batch.FlatBatch(),passenger);
+                if (obstacle is Point3 cell) {
+                    Matrix location=Matrix.CreateTranslation(new Vector3(cell)+new Vector3(.5f));
+                    BlocksManager.Blocks[GraniteBlock.Index].DrawBlock(batch,GraniteBlock.Index,
+                        new Color(232,185,162),1,ref location,env);
+                    batch.FlatBatch(1).QueueBoundingBox(new BoundingBox(new Vector3(cell)-new Vector3(.003f),
+                        new Vector3(cell)+new Vector3(1.003f)),new Color(255,118,65));
+                }
             }
             batch.Flush(Matrix.CreateLookAt(target+offset,target,Vector3.UnitY) *
                 Matrix.CreateOrthographic(width,width*h/w,-20,20));
@@ -141,15 +181,104 @@ internal static class MotionPreview {
                 Shoot($"{kind}-{i:00}",new(2,2.4f,6),new(1.5f,.48f,.5f),3.55f);
             }
         }
-        PlatformPreview.Check((assembly,deck,name)=> {
+        line=new WorkshopLine(new PonderAssembly());
+        Put(Part.Truss,0,0);
+        Put(Part.Latch,1,0);
+        Put(Part.Spanner,2,0,0);
+        Shoot("Assembly-kit",new(4,3,8),new(1.5f,.5f,.5f),4.24f);
+        using var trace=new StreamWriter(Path.Combine(output,"platform-contact.csv"));
+        PlatformPreview.Check(trace,(assembly,deck,name)=> {
             line=assembly;
+            if (name.StartsWith("Unit-")) {
+                var drive=assembly.Stations.Single(s=>s.Kind.IsPlatformDrive());
+                var center=new Vector3(drive.Position)+new Vector3(.5f);
+                var (eye,aim,width)=drive.Kind switch {
+                    Part.Turntable => (new Vector3(3.8f,4.6f,8),new Vector3(.66f,1,-.6f),6.93f),
+                    Part.Hinge => (new Vector3(4.7f,2.6f,-6.9f),new Vector3(.75f,1.16f,.66f),8.55f),
+                    Part.RackDrive => (new Vector3(9,6,4),new Vector3(0,.26f,4.5f),12.6f),
+                    Part.Winch => (new Vector3(7,1.8f,3.8f),new Vector3(0,-2.24f,.58f),10.25f),
+                    _ => (new Vector3(7.8f,3.5f,3.6f),new Vector3(0,0,2.55f),8.35f)
+                };
+                Shoot(name,eye,center+aim,width,deck);
+                if (name=="Unit-Hinge-half") {
+                    Shoot("Hinge-side",new(2,2,7),center+new Vector3(.69f,1.1f,.65f),6.55f);
+                    Shoot("Hinge-shaft",new(-6.5f,3.7f,-2.65f),center+new Vector3(.6f,1.1f,.68f),8.25f);
+                }
+                if (name=="Unit-Winch-half")
+                    Shoot("Sheave-detail",new(8,-1.6f,2.5f),center+new Vector3(-.08f,-.1f,.55f),2.95f,deck);
+                if (name=="Unit-RackDrive-half") {
+                    Shoot("Rail-detail",new(6,2,2.8f),center+new Vector3(0,.46f,drive.Displacement),3.85f,deck);
+                    Shoot("Pinion-detail",new(4,1.6f,6),center+new Vector3(0,-.11f,drive.Displacement),1.39f,deck);
+                }
+                return;
+            }
             bool up = name.StartsWith("Hoist");
+            if (name.Contains("-frame-")) {
+                Shoot(name,up?new(5.1f,3.2f,-7.8f):new(8.8f,3.8f,-5.8f),new(7.31f,up?12.9f:12.1f,up?7.1f:8.04f),
+                    up?10.5f:8.65f,deck);
+                if (name=="Hoist-frame-high") Shoot("Assembly-lock",new(5.6f,3.2f,-9),
+                    deck.Position+new Vector3(1.5f,2.45f,.5f),3.1f,deck);
+                return;
+            }
             Shoot(name, new(6.8f,4.2f,-5.9f), new(6.35f,up ? 11.6f : 10.75f,up ? 7.55f : 9.02f),
                 up ? 7.7f : 7.1f, deck);
+        },(assembly,deck,rider,barrier,name)=> {
+            line=assembly;
+            bool lift=name.StartsWith("Hoist");
+            Shoot(name,lift ? new(6.6f,.06f,-2.9f) : new(7,2.5f,-1.6f),
+                lift ? new(15.23f,12.47f,7.6f) : new(15.26f,11.08f,8.69f),
+                lift ? 8.5f : 7.1f,deck,rider,barrier);
+            if (lift) Shoot("Hoist-seat",new(4.4f,-2.7f,-4.9f),new(15.5f,11.45f,7.45f),4.25f,deck);
+            else Shoot("Traverse-seat",new(4.4f,1.47f,-1.6f),new(15.5f,10.36f,8.02f),4.6f,deck);
+        },(assembly,deck,cells,name,eye,target,width)=> {
+            line=assembly;
+            surroundings=cells;
+            Shoot(name,eye,target,width,deck);
+            surroundings=null;
+        },(body,cells,name,eye,target,width)=> {
+            line=new WorkshopLine(new PonderAssembly());
+            vehicle=body;
+            surroundings=cells;
+            Shoot(name,eye,target,width);
+            vehicle=null;
+            surroundings=null;
         });
         Display.RenderTarget = null;
         if(seen.Count!=Enum.GetValues<Part>().Length) throw new Exception("Missing motion case");
         Console.WriteLine($"PASS motion views for {seen.Count} parts, 24 poses per tool and all coupling modes");
+    }
+
+    // A test mannequin and the actual host collider. Never added to the game.
+    static void DrawProbe(FlatBatch3D batch,ComponentBody body) {
+        var boots=new Color(47,55,60);
+        var suit=new Color(43,109,122);
+        var helmet=new Color(245,175,61);
+        void Box(float x,float y,float z,float w,float h,float d,Color c) {
+            Vector3 p=body.Position+new Vector3(x-w/2,y,z-d/2);
+            Vector3 a=w*Vector3.UnitX,b=h*Vector3.UnitY,k=d*Vector3.UnitZ;
+            Color Shade(float f)=>new((int)(c.R*f),(int)(c.G*f),(int)(c.B*f));
+            batch.QueueQuad(p,p+a,p+a+b,p+b,Shade(.8f));
+            batch.QueueQuad(p+k,p+a+k,p+a+k+b,p+b+k,Shade(.7f));
+            batch.QueueQuad(p,p+k,p+k+b,p+b,Shade(.64f));
+            batch.QueueQuad(p+a,p+a+k,p+a+k+b,p+a+b,Shade(.92f));
+            batch.QueueQuad(p+b,p+b+a,p+b+a+k,p+b+k,c);
+            batch.QueueQuad(p,p+a,p+a+k,p+k,Shade(.55f));
+        }
+        foreach (int side in new[]{-1,1}) {
+            Box(.039f,0,side*.124f,.34f,.14f,.19f,boots);
+            Box(0,.14f,side*.124f,.223f,.62f,.18f,suit);
+            Box(0,.82f,side*.295f,.175f,.53f,.11f,suit);
+            Box(.01f,.73f,side*.295f,.168f,.135f,.11f,boots);
+        }
+        Box(0,.72f,0,.287f,.64f,.45f,suit);
+        Box(0,.764f,0,.308f,.062f,.458f,boots);
+        Box(0,1.14f,0,.299f,.067f,.464f,new Color(213,221,206));
+        Box(0,1.36f,0,.277f,.306f,.316f,new Color(190,151,112));
+        Box(.132f,1.482f,0,.055f,.093f,.322f,boots);
+        Box(0,1.605f,0,.382f,.154f,.397f,helmet);
+        Box(.038f,1.603f,0,.45f,.043f,.42f,helmet);
+        Box(0,1.759f,0,.26f,.041f,.323f,helmet);
+        batch.QueueBoundingBox(body.BoundingBox,new Color(133,221,188));
     }
 
     // Use exported vertices, including quantisation. The test follows the actual articulated parts,
@@ -171,6 +300,96 @@ internal static class MotionPreview {
         void Require(bool ok,string message,int sample) {
             if (!ok) throw new InvalidDataException($"{message} at sample {sample}");
         }
+        var mobile=new[]{Part.Carrier,Part.PowerDock,Part.ItemDock,Part.Drill,Part.Grab,Part.Saw,Part.Mill,Part.Tiller}
+            .Select(k=>new Station(default,k,0)).ToArray();
+        float shutterClear=1,fingerClear=1,rollClear=1;
+        float deepest=1;
+        for (int k=0;k<=360;k++) {
+            foreach (var unit in mobile) {
+                unit.Turns=k/360f;
+                Motion.PoseParts(unit,null,parts);
+                if (unit.Kind==Part.Tiller) {
+                    var tine=Bounds("Tines");
+                    var slide=Bounds("HoeDrop");
+                    Require(tine.Max.Y>=slide.Min.Y && slide.Max.Y>=Bounds("HoeArm").Min.Y,"Cultivator separated",k);
+                    deepest=Math.Min(deepest,tine.Min.Y);
+                }
+                if (unit.Kind==Part.ItemDock) shutterClear=Math.Min(shutterClear,.5f-Bounds("Shutter").Max.Z);
+                float minus=-1,plus=1;
+                foreach (var pose in parts) {
+                    var verts=WorkshopMeshes.Get(pose.Name).Vertices;
+                    for (int j=0;j<verts.Count;j++) {
+                        var point=Vector3.Transform(verts.Array[j].Position,pose.Matrix);
+                        if (unit.Kind==Part.Tiller) continue;
+                        if (Math.Abs(point.X)>.5001f || Math.Abs(point.Z)>.5001f || point.Y<0 || point.Y>1)
+                            throw new InvalidDataException($"{unit.Kind} protrudes at {point} on sample {k}");
+                        if (unit.Kind is Part.Grab or Part.Mill) {
+                            float d=unit.Kind==Part.Grab ? point.X : point.Z;
+                            if (pose.Matrix.Translation.X+pose.Matrix.Translation.Z< (unit.Kind==Part.Grab ? .141f : 0))
+                                minus=Math.Max(minus,d);
+                            else plus=Math.Min(plus,d);
+                        }
+                    }
+                }
+                if (unit.Kind==Part.Grab) fingerClear=Math.Min(fingerClear,plus-minus);
+                if (unit.Kind==Part.Mill) rollClear=Math.Min(rollClear,plus-minus);
+            }
+        }
+        Require(shutterClear>0 && fingerClear>0 && rollClear>0 && deepest is <-1.0625f and >-1.13f,"Bad end stop",360);
+        Console.WriteLine($"PASS mobile 361 phases, shutter gap {shutterClear:F4}, finger gap {fingerClear:F4}, mill nip {rollClear:F4}, tine bottom {deepest:F4}.");
+        float fanGap=1,propGap=1,edgeGap=1,roadGap=0;
+        var units=new[]{Part.Steering,Part.Wheel,Part.Propeller,Part.Motor,Part.LiftFan}
+            .Select(kind=>new Station(default,kind,0)).ToArray();
+        foreach (var unit in units) {
+            var icon=WorkshopMeshes.Icon(unit.Kind).Vertices;
+            for (int j=0;j<icon.Count;j++)
+                Require(icon.Array[j].Position.Y>=-.431f,"Detached icon on "+unit.Kind,j);
+            for (int k=0;k<=360;k++) {
+                unit.Turns=k/360f;
+                unit.Steer=unit.Kind is Part.Steering or Part.Propeller ? .46f*MathF.Sin(unit.Turns*MathF.Tau) : 0;
+                Motion.PoseParts(unit,null,parts);
+                if (unit.Kind is Part.Steering or Part.Wheel) {
+                    var tire=Bounds("RoadTire");
+                    roadGap=Math.Max(roadGap,tire.Min.Y);
+                    edgeGap=Math.Min(edgeGap,.5f-Math.Max(tire.Max.Z,-tire.Min.Z));
+                    Require(Bounds("KingPin").Max.X>.28f && tire.Min.Y>=-.0001f,"Wheel separated or buried",k);
+                }
+                foreach (var pose in parts) {
+                    var vertices=WorkshopMeshes.Get(pose.Name).Vertices;
+                    for (int j=0;j<vertices.Count;j++) {
+                        var v=Vector3.Transform(vertices.Array[j].Position,pose.Matrix);
+                        if (Math.Abs(v.X)>.5001f || Math.Abs(v.Z)>.5001f || v.Y<-.0001f || v.Y>1.0001f)
+                            throw new InvalidDataException($"{unit.Kind} escaped cell at {k}: {v}");
+                        // The inner radius of the duct is measured at its 24 flat faces.
+                        float r=.397f*MathF.Cos(MathF.PI/24);
+                        if (pose.Name=="Impeller")
+                            fanGap=Math.Min(fanGap,r-new Vector2(v.X,v.Z).Length());
+                        if (pose.Name=="Screw")
+                            propGap=Math.Min(propGap,r-new Vector2(v.X,v.Y-.5f).Length());
+                    }
+                }
+            }
+        }
+        Require(edgeGap>0 && roadGap<.006f && fanGap>.02f && propGap>.02f,"Running gear clearance",360);
+        Console.WriteLine($"PASS vehicle 361 phases, max tread gap {roadGap:F4}, edge {edgeGap:F4}, duct gaps {fanGap:F4}/{propGap:F4}.");
+        var trolley=new Station(default,Part.RackDrive,0);
+        var teeth=WorkshopMeshes.Get("RackPinion").Vertices;
+        float baseGap=1,sideGap=1;
+        for (int k=0;k<=360;k++) {
+            trolley.Displacement=k/360f;
+            Motion.PoseParts(trolley,null,parts);
+            var wheel=parts.Single(p=>p.Name=="RackPinion").Matrix;
+            for (int n=0;n<teeth.Count;n++) {
+                var point=Vector3.Transform(teeth.Array[n].Position,wheel);
+                baseGap=Math.Min(baseGap,point.Y-.1895f);
+                if (point.Y>.2385f) continue;
+                float centre=MathF.Round(8*point.Z-.5f)/8+.0625f;
+                sideGap=Math.Min(sideGap,Math.Abs(point.Z-centre)-.032f);
+            }
+            Require(Bounds("RackPinion").Min.Y<.2385f,"Pinion lost mesh",k);
+        }
+        Require(sideGap>.001f && baseGap>.006f,"Rack teeth collide",360);
+        Console.WriteLine($"PASS 361 rack positions, pinion tip to bed {baseGap:F4}, side clearance {sideGap:F4}");
         foreach (var tool in new[]{"FlatPunch","ToothPunch"}) {
             parts.Clear();
             parts.Add(new(tool,Matrix.CreateTranslation(0,-Layout.RamTravel,0)));

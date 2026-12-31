@@ -134,3 +134,165 @@ function runDeck(vertical, home) {
         scene.move("raft", vertical ? [0, step, 0] : [step, 0, 0], 1);
     }
 }
+
+function frameBench(id) {
+    bench(id, 6, 6, 11, 10, 5.8, 32, [[7, 7, "driveZ"], [7, 8, "pTraverse"], [8, 8, "pTruss"]]);
+    scene.camera(point(8, 8, 2), id === "truss" ? 5.8 : 4.4, -38);
+}
+function lockAt(x, z, locked) {
+    scene.item("wrench", "spanner", point(x + .3, z + 1.62, 2.68));
+    scene.moveItem("wrench", [0, 0, -.52], 12);
+    wait(14);
+    put(x, z, locked ? "pLocked" : "pLatch", 2);
+    wait(57);
+    scene.removeItem("wrench");
+}
+function runFrame(z, height) {
+    scene.section("raft", at(8, 8), at(8, z, height));
+    scene.show("raft", [0, 0, 0], 1);
+    wait(10);
+    runDeck(false, false);
+}
+
+// Section pivots use the centre of their selection. Keep both arms symmetric.
+function motionBench(id, unit, height) {
+    bench(id, 5, 6, 12, 10, 6.3, -32, [[7, 7, "driveZ", height], [7, 8, "unit" + unit + "0", height]]);
+    if (height > 1) scene.fill(at(7, 7), at(7, 8, height - 1), "timber");
+    scene.camera(point(height > 3 ? 7.7 : 8.4, 8, height > 3 ? 3.5 : height + .6), height > 3 ? 6.7 : 5.8, height > 3 ? 23 : -34);
+}
+function frameSpan(x, y, reach = 0) {
+    for (let z = 8 - reach; z <= 8 + reach; z++) seat(x, z, "pTruss", y);
+    scene.section("rig", at(x, 8 - reach, y), at(x, 8 + reach, y));
+    scene.show("rig", [0, 0, 0], 1);
+}
+function travelUnit(unit, height, span, home) {
+    wait(10);
+    const sign = home ? -1 : 1, count = 4 * span;
+    for (let i = 1; i <= count; i++) {
+        wait(7);
+        put(7, 8, "unit" + unit + (home ? count - i : i), height);
+        if (unit === "Hinge" || unit === "Turntable")
+            scene.rotate("rig", unit === "Hinge" ? [sign * 22.5, 0, 0] : [0, sign * 22.5, 0], 1);
+        else scene.move("rig", unit === "Winch" ? [0, -sign / 4, 0] : [sign / 4, 0, 0], 1);
+    }
+}
+function pivotLesson(id, horizontal) {
+    const name = horizontal ? "Hinge" : "Turntable", h = horizontal ? 3 : 1;
+    motionBench(id, name, h);
+    const x = horizontal ? 8 : 7, y = horizontal ? h : h + 1;
+    scene.camera(point(7.4, 8, y), 5.4, horizontal ? 35 : -34);
+    cue("fit", x, 8, () => frameSpan(x, y, 1), fit, 126, y);
+    cue("run", 7, 8, () => travelUnit(name, h, 1, false), watch, 126, h);
+    cue("return", 7, 8, () => travelUnit(name, h, 1, true), clear, 126, h);
+    done(x, 8);
+}
+function rackLesson(id, stop) {
+    motionBench(id, "RackDrive", 1);
+    cue("fit", stop ? 10 : 8, 8, () => {
+        for (let x = 8; x <= (stop ? 11 : 10); x++)
+            seat(x, 8, stop && x === 10 ? "unitEndStop0" : "unitRack0");
+        frameSpan(7, 2);
+    });
+    cue("run", 7, 8, () => travelUnit("RackDrive", 1, 3, false), watch);
+    cue("return", 10, 8, () => travelUnit("RackDrive", 1, 3, true), clear);
+    done(7, 8);
+}
+function winchLesson(id) {
+    motionBench(id, "Winch", 5);
+    cue("fit", 8, 8, () => { seat(8, 8, "unitPulley0", 5); frameSpan(8, 4); }, fit, 126, 5);
+    cue("run", 7, 8, () => travelUnit("Winch", 5, 2, false), watch, 126, 5);
+    cue("return", 8, 8, () => travelUnit("Winch", 5, 2, true), clear, 126, 3);
+    done(8, 8);
+}
+function mobileLesson(id, focus) {
+    const tool = ["Carrier", "PowerDock", "ItemDock"].includes(focus) ? "Mill" : focus;
+    bench(id, 6, 7, 12, 11, 6.9, -31,
+        [[7, 7, "driveZ"], [7, 8, "pTraverse"], [8, 8, "pTruss"],
+        [11, 9, "mobPowerDock0"], [11, 10, "mobItemDock0"], [12, 9, "driveZ"], [12, 10, "chest"]]);
+    scene.camera(point(9, 9, 1.75), 6.25, -24);
+    cue("fit", 8, 10, () => {
+        seat(8, 9, "mobCarrier0"); seat(8, 10, "mobCarrier0");
+        seat(8, 9, "chest", 2); seat(8, 10, "mob" + tool + "0", 2);
+        if (tool === "Tiller") scene.fill(at(8, 11, 0), at(10, 11, 0), "fielddirt");
+        if (tool === "Grab" || tool === "Saw" || tool === "Drill") {
+            put(10, 11, "timber");
+            put(10, 11, tool === "Grab" ? "chest" : tool === "Saw" ? "logStock" : "fieldgranite", 2);
+        }
+    });
+    cue("run", 10, 10, () => {
+        arrow(8, 10, 10, 10, watch, 3.28);
+        put(8, 10, "mob" + tool + "2", 2);
+        runFrame(10, 2);
+        if (tool === "Saw" || tool === "Drill") {
+            scene.section("cut", at(10, 11, 2), at(10, 11, 2));
+            scene.hide("cut", [0, .08, -.6], 8);
+        }
+        if (tool === "Grab") {
+            scene.item("cargo", "steel", point(10, 11, 3.2));
+            scene.moveItem("cargo", [0, 0, -2], 14);
+            wait(16);
+            scene.removeItem("cargo");
+        }
+        if (tool === "Tiller") scene.fill(at(8, 11, 0), at(10, 11, 0), "fieldsoil");
+    }, watch);
+    cue("dock", 11, focus === "PowerDock" ? 9 : 10, () => {
+        arrow(12, 9, 10, 9, fit, 2.22);
+        for (let i = 0; i < 12; i++) {
+            const pose = 1 + (i % 4);
+            put(12, 9, "turn" + pose);
+            put(11, 9, "mobPowerDock" + pose);
+            put(11, 10, "mobItemDock" + pose);
+            wait(6);
+        }
+        arrow(10, 10, 12, 10, clear, 2.23);
+        if (tool === "Mill") {
+            scene.item("product", "plate", point(10, 10, 3.12));
+            scene.moveItem("product", [2, -1, 0], 20);
+            wait(22);
+            scene.removeItem("product");
+        }
+    }, clear);
+    done(11, 10);
+}
+
+function vehicleLesson(id, focus) {
+    const air = focus === "LiftFan";
+    const water = focus === "Pontoon" || focus === "Propeller";
+    const front = air ? "LiftFan" : water ? "Pontoon" : "Steering";
+    const back = air || water ? front : "Wheel";
+    const x = focus === front || focus === back ? 9 : 8;
+    const z = focus === "Propeller" ? 6 : focus === "Helm" ? 8 : focus === front ? 9 : 7;
+    bench(id, 6, 5, 10, 12, 7, -42, [[8, 7, "pTruss"], [8, 8, "pTruss"], [8, 9, "pTruss"]]);
+    scene.camera(point(8, 8, 1.8), 6.4, focus === "Propeller" ? 139 : -41);
+    cue("fit", x, z, () => {
+        seat(8, 8, "rigHelm0", 2);
+        seat(8, 7, "rigMotor0", 2);
+        for (const side of [7, 9]) {
+            seat(side, 7, "rig" + back + "0");
+            seat(side, 9, "rig" + front + "0");
+        }
+        if (water || air) seat(8, 6, "rigPropeller0");
+    }, fit, 126, focus === "Helm" || focus === "Motor" ? 2 : 1);
+    cue("run", x, z, () => {
+        for (const side of [7, 9]) {
+            put(side, 7, "rig" + back + "2");
+            put(side, 9, "rig" + front + "2");
+        }
+        if (water || air) put(8, 6, "rigPropeller2");
+        scene.section("vehicle", at(7, 6), at(9, 9, 2));
+        scene.show("vehicle", [0, 0, 0], 1);
+        wait(3);
+        scene.move("vehicle", [0, air ? 1.5 : 0, 2], 46);
+        wait(48);
+        scene.rotate("vehicle", [0, 24, 0], 24);
+        wait(26);
+    }, watch);
+    cue("dock", x, z + 2, () => {
+        scene.rotate("vehicle", [0, -24, 0], 24);
+        wait(26);
+        if (air) scene.move("vehicle", [0, -1.5, 0], 32);
+        wait(36);
+        scene.merge("vehicle", "base");
+    }, clear);
+    done(8, 10);
+}

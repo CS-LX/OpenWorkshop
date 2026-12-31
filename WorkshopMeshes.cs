@@ -13,7 +13,9 @@ internal static class WorkshopMeshes {
     static readonly BlockMesh[,] Bodies = new BlockMesh[Enum.GetValues<Part>().Length, Mounting.Count];
     static readonly BlockMesh[] Icons = new BlockMesh[Enum.GetValues<Part>().Length];
     public static Texture2D Skin { get; private set; } = null!;
-    public static BlockMesh Body(Part kind, Mounting frame) => Bodies[(int)kind,frame.Index];
+    static readonly BlockMesh[] LockedLatches=new BlockMesh[Mounting.Count];
+    public static BlockMesh Body(Part kind, Mounting frame, bool locked=false) =>
+        kind==Part.Latch && locked ? LockedLatches[frame.Index] : Bodies[(int)kind,frame.Index];
     public static BlockMesh Icon(Part kind) => Icons[(int)kind];
     public static BlockMesh Get(string part) => Parts[part];
     public static Matrix Basis(int face) => face == 4 ? Mounting.For(Part.Rod,4).Basis : new Mounting(face & 3).Basis;
@@ -91,11 +93,20 @@ internal static class WorkshopMeshes {
             foreach (var frame in Mounting.All(kind)) {
                 BlockMesh body = new();
                 body.AppendBlockMesh(Lit(kind.ToString(),frame.Basis));
+                if (kind==Part.Latch) {
+                    var locked=new BlockMesh();
+                    locked.AppendBlockMesh(body);
+                    locked.AppendBlockMesh(Lit("JawLocked",frame.Basis));
+                    locked.TransformPositions(frame.Basis * Matrix.CreateTranslation(.5f,0,.5f));
+                    LockedLatches[frame.Index]=locked;
+                    body.AppendBlockMesh(Lit("JawOpen",frame.Basis));
+                }
                 body.TransformPositions(frame.Basis * Matrix.CreateTranslation(.5f,0,.5f));
                 Bodies[(int)kind,frame.Index] = body;
             }
             BlockMesh icon = new();
             icon.AppendBlockMesh(Lit(kind.ToString(), Matrix.Identity));
+            if (kind==Part.Latch) icon.AppendBlockMesh(Lit("JawOpen",Matrix.Identity));
             var sample = new Station(default, kind, 0);
             var parts = new List<Pose>();
             Motion.PoseParts(sample, null, parts);
@@ -106,7 +117,8 @@ internal static class WorkshopMeshes {
                 icon.AppendBlockMesh(moving);
             }
             float origin = kind.IsTable() ? .265f : kind.IsBar() ? Layout.AxisHeight : .43f;
-            if (kind is Part.StampHead or Part.CrushHead) icon.TransformPositions(Matrix.CreateTranslation(0,-.5f,-.36f)*Matrix.CreateScale(.81f));
+            if (kind==Part.Tiller) icon.TransformPositions(Matrix.CreateTranslation(0,.06f,-.21f)*Matrix.CreateScale(.58f));
+            else if (kind is Part.StampHead or Part.CrushHead) icon.TransformPositions(Matrix.CreateTranslation(0,-.5f,-.36f)*Matrix.CreateScale(.81f));
             else if (kind == Part.Elevator) icon.TransformPositions(Matrix.CreateTranslation(0,-.9f,0) * Matrix.CreateScale(.72f));
             else if (kind == Part.Chute) icon.TransformPositions(Matrix.CreateTranslation(0,.05f,0));
             else if (kind.IsControl() && kind is not (Part.Cable or Part.Pushrod))
@@ -128,15 +140,112 @@ internal static class Motion {
         }
         float a = s.Phase * MathF.Tau;
         switch (s.Kind) {
-            case Part.Platform:
+            case Part.Wheel:
+            case Part.Steering:
+                var hub=Matrix.CreateRotationY(s.Steer)*Move(0,VehicleBody.TireRadius,0);
+                parts.Add(new("RoadTire",Matrix.CreateRotationX(a)*hub));
+                parts.Add(new("KingPin",hub));
                 return;
+            case Part.LiftFan:
+                parts.Add(new("Impeller",Matrix.CreateRotationY(a)*Move(0,.5f,0)));
+                return;
+            case Part.Propeller:
+                parts.Add(new("Screw",Matrix.CreateRotationZ(a)*Move(0,.5f,0)));
+                parts.Add(new("Rudder",Matrix.CreateRotationY(s.Steer)*Move(0,.5f,-.28f)));
+                return;
+            case Part.Motor:
+                parts.Add(new("MotorFan",Matrix.CreateRotationX(a)*Move(.426f,.5f,0)));
+                return;
+            case Part.Carrier:
+            case Part.PowerDock:
+                for (int i=0;i<(s.Kind==Part.Carrier ? 4 : 1);i++)
+                    parts.Add(new("DriveKey",Matrix.CreateRotationZ(a)*Move(0,.5f,.4745f)*WorkshopMeshes.Basis(i)));
+                return;
+            case Part.ItemDock:
+                parts.Add(new("Shutter",Move(0,.65f+.095f*(1-MathF.Cos(2*a)),.466f)));
+                return;
+            case Part.Mill:
+                for (int sign=-1;sign<=1;sign+=2)
+                    parts.Add(new("MillRoll",Matrix.CreateRotationX(-a*sign)*Move(0,.621f,.183f*sign)));
+                return;
+            case Part.Saw:
+                parts.Add(new("SawWheel",Matrix.CreateRotationX(2*a)*Move(0,.48f,.158f)));
+                return;
+            case Part.Drill:
+                parts.Add(new("DrillBit",Matrix.CreateRotationZ(-3*a)*Move(0,.526f,.033f)));
+                return;
+            case Part.Grab:
+                float fingerGap=.218f-.101f*MathF.Cos(a);
+                for (int sign=-1;sign<=1;sign+=2) parts.Add(new("Finger",Move(fingerGap*sign,.457f,.141f)));
+                return;
+            case Part.Tiller:
+                float hoeReach=s.ToolReach || line==null ? 1 : 0;
+                float hoeSpan=.265f+hoeReach*.505f;
+                float hoeLength=.347f+hoeReach*(1.07f+.155f*MathF.Cos(a));
+                parts.Add(new("HoeArm",Matrix.CreateScale(1,1,hoeSpan)*Move(0,.7f,.1f+hoeSpan/2)));
+                parts.Add(new("HoeCollar",Move(0,.7f,.1f+hoeSpan)));
+                parts.Add(new("HoeDrop",Matrix.CreateScale(1,hoeLength,1)*Move(0,.7f,.1f+hoeSpan)));
+                parts.Add(new("Tines",Matrix.CreateRotationX(.36f*MathF.Sin(a))*Move(0,.7f-hoeLength,.1f+hoeSpan)));
+                return;
+            case Part.Truss:
+            case Part.Latch:
+            case Part.Spanner:
+            case Part.Platform:
+            case Part.Rack:
+            case Part.EndStop:
+                return;
+            case Part.Turntable:
+            case Part.Hinge: {
+                Matrix socket=s.Kind==Part.Turntable ? Move(0,1,0) : Matrix.CreateRotationX(MathF.PI/2)*Move(0,.5f,.5f);
+                parts.Add(new("IndexFlange",Matrix.CreateRotationY(s.Displacement*MathF.PI/2)*socket));
+                break;
+            }
+            case Part.RackDrive: {
+                var slidePose=Move(0,0,s.Displacement);
+                parts.Add(new("Trolley",slidePose));
+                parts.Add(new("RackPinion",Matrix.CreateRotationX(s.Displacement*MathF.Tau)*Move(0,.376f,0)*slidePose));
+                break;
+            }
+            case Part.Winch: {
+                parts.Add(new("WinchDrum",Matrix.CreateScale(1,1.55f,1.55f)*
+                    Matrix.CreateRotationX(s.Displacement/.19f)*Move(0,.61f,0)));
+                if (line?.At(s.Forward) is { Kind:Part.Pulley } at && at.Face==s.Face)
+                    parts.Add(new("WireRope",Matrix.CreateScale(1,1,.81f)*Move(0,.8f,0)));
+                break;
+            }
+            case Part.Pulley: {
+                var reel=line?.At(s.Position-Layout.Steps[s.Face]);
+                bool linked=reel is { Kind:Part.Winch } && reel.Face==s.Face;
+                float drop=linked ? reel!.Displacement : 0;
+                parts.Add(new("Sheave",Matrix.CreateRotationX(drop/.19f)*Move(0,.61f,-.19f)));
+                if (linked) {
+                    parts.Add(new("WireRope",Matrix.CreateScale(1,1,.61f+drop)*
+                        Matrix.CreateRotationX(MathF.PI/2)*Move(0,.61f,0)));
+                    parts.Add(new("Clevis",Move(0,-drop,0)));
+                }
+                break;
+            }
+            case Part.Piston: {
+                float step=s.Displacement/7;
+                for (int i=0;i<7;i++) parts.Add(new("Tube"+i,Move(0,.5f,.45f+(i+1)*step)));
+                parts.Add(new("PistonFace",Move(0,.5f,.5f+s.Displacement)));
+                break;
+            }
             case Part.Hoist:
             case Part.Traverse: {
                 bool up = s.Kind == Part.Hoist;
-                parts.Add(up ? new("WinchDrum",Matrix.CreateRotationX(a)*Move(0,.801f,-.212f)) :
-                    new("RackWheel",Matrix.CreateRotationX(a)*Move(0,.656f,.283f)));
+                // A stopped carriage holds the drum, even while its input shaft idles.
+                float angle = s.Displacement / (up ? .122f : -.146f);
+                parts.Add(up ? new("WinchDrum",Matrix.CreateRotationX(angle)*Move(0,.801f,-.212f)) :
+                    new("RackWheel",Matrix.CreateRotationX(angle)*Move(0,.656f,.283f)));
                 if (s.Displacement > .001f) {
-                    if (up) parts.Add(new("LiftFoot",Matrix.Identity));
+                    if (up) {
+                        parts.Add(new("LiftFoot",Matrix.Identity));
+                        parts.Add(new("LiftSaddle",Matrix.CreateScale(1,Math.Min(1,s.Displacement/.2f),1) *
+                            Move(0,s.Displacement,1)));
+                    } else {
+                        parts.Add(new("RackSaddle",Move(0,0,.5f+s.Displacement)));
+                    }
                     float length = s.Displacement/4;
                     var basis = up ? Matrix.CreateRotationX(-MathF.PI/2)*Move(0,.10f,1) : Move(0,.126f,.48f);
                     for (int i=0;i<4;i++)
@@ -207,7 +316,7 @@ internal static class Motion {
                 return;
             }
             case Part.Drive:
-                parts.Add(new("Wheel", Matrix.CreateRotationZ(Spin(s.Face)*a) * Move(0, Layout.AxisHeight, .302f)));
+                parts.Add(new("Handwheel", Matrix.CreateRotationZ(Spin(s.Face)*a) * Move(0, Layout.AxisHeight, .302f)));
                 break;
             case Part.Rod:
                 Matrix bar = Matrix.CreateRotationZ(-a) * Move(0,Layout.AxisHeight,0);

@@ -68,7 +68,11 @@
 & ./Addons/OpenWorkshop/Tools/WorkshopPreview/run.ps1 -GameDir $game -Motion
 ```
 
-[动作预览](../Tools/WorkshopPreview/MotionPreview.cs)会把 28 种构件的定相位图存到 `bin/Preview/Motion`。横推、压板和碎矿各看一整圈的 24 个位置。比较四分之一圈和四分之三圈时的连杆销心，两个止点都对齐仍可能在中程脱节。检查全伸位置的两级套接、冲头最低点与砧面间隙、挡板收起高度和推拉杆两端时，程序按 361 个位置读取导出模型顶点。
+[动作预览](../Tools/WorkshopPreview/MotionPreview.cs)会把 54 种构件的定相位图存到 `bin/Preview/Motion`。横推、压板和碎矿各看一整圈的 24 个位置。比较四分之一圈和四分之三圈时的连杆销心，两个止点都对齐仍可能在中程脱节。检查全伸位置的两级套接、冲头最低点与砧面间隙、挡板收起高度和推拉杆两端时，程序按 361 个位置读取导出模型顶点。
+
+[自由装配](assembly.py)的框架保留四面开口和上下承载板。夹具底座沿局部上轴指向货物。松开时橙色手柄横置，锁住后银色手柄下翻，两片防滑垫内收。锁定状态跟随方块，移出原来的格子后仍显示。装配扳手用开口和环形两端区分于螺丝刀。查看[两种状态和带载机位](../docs/动态结构-P1.png)。
+
+[运动单元](motion_units.py)使用两种轴向的分度盘、裸露的齿条与滑靴、卷筒和带槽滑轮、七层伸缩套筒。[带载机位和局部特写](../docs/动态结构-P2.png)取自宿主预览。检查绳槽时看上下两段钢索的切线，检查齿轮时看节圆与齿条，检查伸缩臂时看各级余量和推盘端面。运动件按实际角度和行程定位，停住时保持原位。
 
 [新机构对照图](Expansion.png)取自上述预览。平台的每张图从宿主移动方块组读取台板位置。另用 361 个角度检查传力杆两端、三种宽度的工件和脱开状态。执行 `python Addons/OpenWorkshop/Tools/WorkshopPreview/sheet.py --parts-only` 可单独更新部件速查与新机构对照图。
 
@@ -95,3 +99,11 @@ ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Transmission/frame-%0
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/Linkage/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Linkage.mp4
 ffmpeg -y -framerate 30 -i Addons/OpenWorkshop/bin/Preview/frame-%03d.png -frames:v 288 -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart Addons/OpenWorkshop/Art/Workshop.mp4
 ```
+
+[随行设备](mobile.py)的机座和停靠圆盘共用同一高度的联轴键。卸料口采用贴面升降的闸板，开门不越过对接面。钻头用两条螺旋刃，圆锯沿轮缘排齿，平行夹爪共用一条滑轨，耕作器从前方探到下一层土面。用 [P3 运行图](../docs/动态结构-P3.png)对照作业方向。复查 361 个相位时要同时核对接头边界、夹爪余隙、辊隙和最低耕深。
+
+### 载具装配
+
+[载具模型](vehicles.py)以驾驶台橙箭头指向局部前方。手摇驱动座的手轮和驱动车轮使用独立网格。转向轮的短轴与轮胎共用竖向转轴，轮胎另外绕横轴滚动。两侧轮胎各自从世界坐标位移取实际滚动距离。轮胎半径、轴心高度和 Blender 展示架中的轮心位置应一致。
+
+对照 [P4 运行图](../docs/动态结构-P4.png)复核轮胎与地面、推进器与框架、浮筒固定带、舵板和螺旋桨。动作预览读取导出顶点，按 361 个角度检查轮胎接地、满舵边界、风扇和推进器叶尖到导管内壁的距离。水面是预览器按实际水格顶面绘制的半透明平面，方便同时观察船底。

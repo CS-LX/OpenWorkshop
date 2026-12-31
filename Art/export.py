@@ -94,7 +94,7 @@ def stroke(a): return (math.sqrt(15+math.cos(a)**2)-3-math.cos(a))/2
 for x,z,r in ((-2,-1,1),(2,-2,1),(4,-2,1)):
     base=pose(x,0,z,r*pi/2)
     fit('Drive',base)
-    fit('Wheel',lambda a:base@pose(0,AXIS,.302)@rz(a))
+    fit('Handwheel',lambda a:base@pose(0,AXIS,.302)@rz(a))
     fit('Signal',base@pose(0,.82,.048))
 for x,z,r,tool in ((-1,0,1,'Press'),(2,-1,0,'Press'),(4,-1,0,'Shuttle')):
     base=pose(x,0,z,r*pi/2)
@@ -225,13 +225,72 @@ for x,kind in ((-3,'Hoist'),(1,'Traverse')):
     up=kind=='Hoist'
     if up:
         fit('LiftFoot',base)
-        fit('WinchDrum',lambda a:base@pose(0,.801,-.212)@rx(a))
-    else: fit('RackWheel',lambda a:base@pose(0,.656,.283)@rx(a))
+        fit('WinchDrum',lambda a:base@pose(0,.801,-.212)@rx(2*stroke(a)/.122))
+        fit('LiftSaddle',lambda a:base@pose(0,2*stroke(a),1)@Matrix.Diagonal((1,min(1,10*stroke(a)),1,1)))
+    else:
+        fit('RackWheel',lambda a:base@pose(0,.656,.283)@rx(-2*stroke(a)/.146))
+        fit('RackSaddle',lambda a:base@pose(0,0,.5+2*stroke(a)))
     for i in range(4):
         fit('RailStage'+str(i),lambda a:base@pose(0,.1 if up else .126,1 if up else .48)@rx(-pi/2 if up else 0)@
             pose(0,0,i*.5*stroke(a))@Matrix.Diagonal((1,1,.5*stroke(a)+.02,1)))
     for dx in (-1,0,1):
         fit('Platform',lambda a:base@pose(dx,2*stroke(a) if up else 0,1 if up else 1+2*stroke(a)))
+fit('Truss',pose(4,0,12))
+fit('Truss',pose(5,0,12))
+fit('Latch',pose(4,1,12))
+fit('Latch',pose(5,1,12))
+fit('JawOpen',pose(4,1,12))
+fit('JawLocked',pose(5,1,12))
+fit('Spanner',pose(6,0,12))
+fit('Turntable',pose(-5,0,16))
+fit('IndexFlange',lambda a:pose(-5,1,16,pi*stroke(a)))
+fit('Hinge',pose(-3,0,16))
+fit('IndexFlange',lambda a:pose(-3,.5,16.5)@rx(pi/2)@pose(0,0,0,pi*.5*stroke(a)))
+fit('RackDrive',pose(-1,0,16))
+fit('Rack',pose(-1,0,17))
+fit('EndStop',pose(-1,0,18))
+fit('Trolley',lambda a:pose(-1,0,16+2*stroke(a)))
+fit('RackPinion',lambda a:pose(-1,.376,16+2*stroke(a))@rx(4*pi*stroke(a)))
+fit('Winch',pose(2,2,16))
+fit('WinchDrum',lambda a:pose(2,2.61,16)@rx(2*stroke(a)/.19)@Matrix.Diagonal((1,1.55,1.55,1)))
+fit('Pulley',pose(2,2,17))
+fit('Sheave',lambda a:pose(2,2.61,16.81)@rx(2*stroke(a)/.19))
+fit('WireRope',pose(2,2.8,16)@Matrix.Diagonal((1,.99,.81,1)))
+fit('WireRope',lambda a:pose(2,2.61,17)@rx(pi/2)@Matrix.Diagonal((1,.61+2*stroke(a),1,1)))
+fit('Clevis',lambda a:pose(2,2-2*stroke(a),17))
+fit('Piston',pose(5,0,16))
+for i in range(7): fit('Tube'+str(i),lambda a:pose(5,.5,16.45+3*stroke(a)*(i+1)/7))
+fit('PistonFace',lambda a:pose(5,.5,16.5+3*stroke(a)))
+for j,tool in enumerate(('Mill','Drill','Saw','Grab','Tiller')):
+    x=-4+2*j
+    fit('Carrier',pose(x,0,21))
+    for i in range(4):
+        a=i*pi/2
+        fit('DriveKey',lambda t:pose(x+.4745*math.sin(a),.5,21+.4745*math.cos(a),a)@rz(t))
+    fit(tool,pose(x,1,21))
+for sign in (-1,1):
+    fit('MillRoll',lambda a:pose(-4,1.621,21+sign*.183)@rx(-a*sign))
+    fit('Finger',lambda a:pose(sign*(.3-.14*stroke(a)),1.457,21.141))
+fit('DrillBit',lambda a:pose(-2,1.526,21.033)@rz(a))
+fit('SawWheel',lambda a:pose(0,1.48,21.158)@rx(a))
+fit('HoeArm',pose(4,1.7,21.51)@Matrix.Diagonal((1,.77,1,1)))
+fit('HoeCollar',pose(4,1.7,21.87))
+fit('HoeDrop',pose(4,1.7,21.88)@Matrix.Diagonal((1,1,1.54,1)))
+fit('Tines',lambda a:pose(4,.16,21.88)@rx(a))
+fit('PowerDock',pose(-4,0,20))
+fit('DriveKey',lambda a:pose(-4,.5,20.4745)@rz(a))
+fit('ItemDock',pose(-2,0,20))
+fit('Shutter',lambda a:pose(-2,.65+.19*stroke(a),20.466))
+for j,name in enumerate(('Helm','Motor','Wheel','Steering','Pontoon','Propeller','LiftFan')):
+    x=-6+2*j
+    fit(name,pose(x,0,25))
+    if name in ('Wheel','Steering'):
+        fit('RoadTire',lambda a:pose(x,.471,25,.36*math.sin(a) if name=='Steering' else 0)@rx(a))
+        fit('KingPin',lambda a:pose(x,.471,25,.36*math.sin(a) if name=='Steering' else 0))
+fit('MotorFan',lambda a:pose(-4,.5,25)@pose(.426,0,0)@rx(a))
+fit('Impeller',lambda a:pose(6,.5,25,a))
+fit('Screw',lambda a:pose(4,.5,25)@rz(a))
+fit('Rudder',lambda a:pose(4,.5,24.72,-.36*math.sin(a)))
 assert placed==set(groups)
 scene.frame_set(9)
 for area in bpy.context.screen.areas:

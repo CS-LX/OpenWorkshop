@@ -9,17 +9,22 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
     readonly PrimitivesRenderer3D m_batch = new();
     readonly DrawBlockEnvironmentData m_env = new() { SubsystemTerrain = terrain };
     readonly List<Pose> m_poses = new(16);
-    public void Draw(Camera camera, WorkshopLine line) {
+    public void Draw(Camera camera, WorkshopLine line, PlatformTransport? platforms=null) {
         float range = Math.Min(72, SettingsManager.VisibilityRange);
         m_env.BillboardDirection = camera.ViewDirection;
         foreach (Station s in line.Stations) {
             Vector3 center = new Vector3(s.Position) + new Vector3(.5f, 0, .5f);
             // Keep the visible end of an extended guide even when its drive is off-screen.
-            float reach = s.Kind.IsPlatformDrive() ? s.Displacement : 0;
-            var tip = reach > 0 ? center + new Vector3(s.Rail) * reach : center;
+            float reach = s.Swing?.Radius ?? (s.Kind.IsPlatformDrive() ? s.Displacement : 0);
+            var tip = reach > 0 && !s.Kind.IsPivot() ? center + new Vector3(s.Rail) * reach : center;
+            if (s.Kind==Part.Pulley && line.At(s.Position-Layout.Steps[s.Face]) is { Kind: Part.Winch } winch) {
+                reach=winch.Displacement;
+                tip=center-Vector3.UnitY*reach;
+            }
+            var extent = new Vector3(s.Rig!=null ? StructureAssembly.MaxSpan+2 : 1.5f+(s.Swing?.Radius ?? 0));
             if (Vector3.DistanceSquared(center, camera.ViewPosition) > (range + reach) * (range + reach) ||
-                !camera.ViewFrustum.Intersection(new BoundingBox(Vector3.Min(center, tip) - new Vector3(1.5f),
-                    Vector3.Max(center, tip) + new Vector3(1.5f)))) continue;
+                !camera.ViewFrustum.Intersection(new BoundingBox(Vector3.Min(center, tip) - extent,
+                    Vector3.Max(center, tip) + extent))) continue;
             Point3 p = s.Position;
             TerrainChunk chunk = terrain.Terrain.GetChunkAtCell(p.X, p.Z);
             if (chunk is not { State: >= TerrainChunkState.InvalidVertices1 }) continue;
@@ -30,7 +35,32 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             DrawMoving(m_batch, s, line, world, m_env, m_poses);
             if (s.Busy) DrawItem(m_batch, s, line, m_env);
         }
+        if (platforms!=null) foreach (var vehicle in platforms.VisibleVehicles(camera,range)) {
+            var p=Terrain.ToCell(vehicle.Origin);
+            if (!terrain.Terrain.IsCellValid(p) || terrain.Terrain.GetChunkAtCell(p.X,p.Z) is not { State: >= TerrainChunkState.InvalidVertices1 }) continue;
+            m_env.Light=terrain.Terrain.GetCellLightFast(p.X,p.Y,p.Z);
+            m_env.Humidity=terrain.Terrain.GetHumidity(p.X,p.Z);
+            m_env.Temperature=terrain.Terrain.GetTemperature(p.X,p.Z);
+            DrawVehicle(m_batch,vehicle,line,m_env,m_poses);
+        }
         m_batch.Flush(camera.ViewProjectionMatrix);
+    }
+
+    internal static void DrawVehicle(PrimitivesRenderer3D batch,VehicleBody body,WorkshopLine line,DrawBlockEnvironmentData env,List<Pose> poses) {
+        var root=body.Pose;
+        foreach (var (offset,value) in body.Grid.Cells) {
+            var matrix=Matrix.CreateTranslation(new Vector3(offset))*root;
+            int id=Terrain.ExtractContents(value);
+            if (id==WorkshopBlock.Index) {
+                var mesh=WorkshopMeshes.Body(WorkshopBlock.Kind(value),WorkshopBlock.Frame(value),WorkshopBlock.Locked(value));
+                matrix=Matrix.CreateTranslation(-.5f,-.5f,-.5f)*matrix;
+                BlocksManager.DrawMeshBlock(batch,mesh,WorkshopMeshes.Skin,Color.White,1,ref matrix,env);
+            } else BlocksManager.Blocks[id].DrawBlock(batch,value,Color.White,1,ref matrix,env);
+        }
+        foreach (var module in body.Grid.Modules) {
+            var matrix=module.Frame.Basis*Matrix.CreateTranslation(new Vector3(module.Position)-.5f*Vector3.UnitY)*root;
+            DrawMoving(batch,module,line,matrix,env,poses);
+        }
     }
 
     internal static void DrawMoving(PrimitivesRenderer3D batch, Station s, WorkshopLine line, Matrix world,
@@ -52,8 +82,28 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
             Matrix matrix = part.Matrix * world;
             BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Lit(part.Name, matrix, part.SurfacePhase), WorkshopMeshes.Skin, Color.White, 1, ref matrix, env);
         }
+        if (s.Rig is { } rig) {
+            var basePoint=new Vector3(s.Anchor)+s.Displacement*new Vector3(s.Rail);
+            foreach (var member in rig.Parts) {
+                var mount=member.Frame.Basis*Matrix.CreateTranslation(basePoint+new Vector3(member.Position)+new Vector3(.5f,0,.5f));
+                DrawMoving(batch,member,line,mount,env,poses);
+            }
+        }
+        if (s.Swing is { } swing) {
+            var matrix=SwingLoad.Transform(s);
+            foreach (var member in swing.Cells) {
+                int id=Terrain.ExtractContents(member.Value);
+                var pose=Matrix.CreateTranslation(new Vector3(member.Offset))*matrix;
+                if (id==WorkshopBlock.Index) {
+                    var mesh=WorkshopMeshes.Body(WorkshopBlock.Kind(member.Value),WorkshopBlock.Frame(member.Value),
+                        WorkshopBlock.Locked(member.Value));
+                    pose=Matrix.CreateTranslation(-.5f,-.5f,-.5f)*pose;
+                    BlocksManager.DrawMeshBlock(batch,mesh,WorkshopMeshes.Skin,Color.White,1,ref pose,env);
+                } else BlocksManager.Blocks[id].DrawBlock(batch,member.Value,Color.White,1,ref pose,env);
+            }
+        }
         // A bare shaft has no housing to carry a lamp.
-        if (s.Kind is Part.Rod or Part.Pushrod or Part.Cable or Part.StrokeRod or Part.Chute or Part.Platform) return;
+        if (s.Kind>=Part.Carrier || s.Kind is Part.Rod or Part.Pushrod or Part.Cable or Part.StrokeRod or Part.Chute or Part.Platform or Part.Truss or Part.Latch or Part.Spanner or Part.Rack or Part.EndStop or Part.Pulley) return;
         var (spot, light) = Lamp(s);
         Matrix lamp = Matrix.CreateTranslation(spot) * world;
         BlocksManager.DrawMeshBlock(batch, WorkshopMeshes.Get("Signal"), WorkshopMeshes.Skin, light, 1, ref lamp, env);
@@ -63,11 +113,16 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         Color light = s.State switch {
             Condition.NoTarget or Condition.NoRecipe or Condition.Stalled or Condition.Conflict or Condition.GearConflict => new Color(255, 67, 35),
             Condition.Held or Condition.Pulled or Condition.Blocked or Condition.NoRam or Condition.NeedEngine or Condition.UnderSpeed => new Color(255, 177, 26),
-            _ when s.Kind == Part.Shaft && s.Coupling == Coupling.Neutral => new Color(255, 177, 26),
+            _ when s is { Kind: Part.Shaft, Coupling: Coupling.Neutral } => new Color(255, 177, 26),
             Condition.Idle => new Color(49, 67, 71),
             _ => new Color(88, 178, 96)
         };
         Vector3 spot = s.Kind switch {
+            Part.Turntable => new Vector3(.306f,.601f,.28f),
+            Part.Hinge => new Vector3(.29f,.75f,-.23f),
+            Part.RackDrive => new Vector3(.424f,.62f,.159f),
+            Part.Winch => new Vector3(.312f,.748f,-.198f),
+            Part.Piston => new Vector3(0,.879f,.36f),
             Part.Hoist or Part.Traverse => new Vector3(.288f,.74f,.201f),
             Part.Elevator => new Vector3(.407f,1.784f,0),
             Part.StampHead or Part.CrushHead => new Vector3(.298f,.801f,-.084f),

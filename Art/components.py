@@ -30,7 +30,7 @@ sweep('Gearmotor casting',(0,.511,0),'Z',chamfer(.881,.593,.064),
 lathe('Front bearing',(0,AXIS,.266),'Z',[(0,.247),(.036,.247),(.046,.215),(.046,.116),(.061,.116)],
       ['iron','zinc','metal','dark'],('iron','satin'),16)
 press('Recessed contact strip',(0,.807,.048),'Y',chamfer(.213,.087,.016),.018,'iron',('iron','panel'))
-start('Wheel')
+start('Handwheel')
 lathe('Rolled rim',(0,0,.04),'Z',[(-.027,.26),(-.037,.271),(-.037,.295),(-.023,.31),
       (.024,.31),(.039,.294),(.039,.27),(.023,.26)],
       ['dark','iron','steel','rim','metal','iron','steel','dark'],sides=20,closed=True)

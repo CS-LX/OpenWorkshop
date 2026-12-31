@@ -40,7 +40,7 @@ internal sealed class DriveTrain {
             momentum += inertia * s.Gain * s.Speed;
             m_inertia += inertia * s.Gain * s.Gain;
             int slowestPort = Math.Min(output, s.GearExponent);
-            if (s.Kind.IsRotor() && (slow == null || slowestPort < low || slowestPort == low && s.Speed > slow.Speed)) {
+            if (s.Kind.IsRotor() && (slow == null || slowestPort < low || (slowestPort == low && s.Speed > slow.Speed))) {
                 slow = s;
                 low = slowestPort;
             }
@@ -100,11 +100,14 @@ internal sealed class DriveTrain {
                         damping += stall * gain / limit;
                     }
                     break;
-                case Part.Hoist or Part.Traverse:
-                    drag += gain * (part.PlatformAttached ? .39f : .052f);
+                case var driveKind when driveKind.IsPlatformDrive():
+                    drag += gain * part.PlatformDrag;
                     break;
                 case Part.Flywheel:
                     drag += .022f * gain;
+                    break;
+                case Part.PowerDock:
+                    drag += gain * (.035f + .105f * part.StructureMass);
                     break;
                 case Part.Outlet:
                     // IE2 has no per-consumer torque query. Reserve a fixed mechanical
@@ -157,7 +160,7 @@ internal sealed class DriveTrain {
             part.LoadFraction = load;
             part.State = m_speed > 0 ? powered ? Condition.Running : Condition.Coasting :
                 powered ? Condition.Stalled : Condition.Idle;
-            if (part.Kind == Part.Outlet && part.State == Condition.Running) {
+            if (part is { Kind: Part.Outlet, State: Condition.Running }) {
                 if (!part.EngineDriven) part.State = Condition.NeedEngine;
                 else if (part.Speed < Station.DeliverySpeed) part.State = Condition.UnderSpeed;
             }

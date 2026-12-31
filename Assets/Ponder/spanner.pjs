@@ -1,0 +1,12 @@
+frameBench("spanner");
+put(8, 8, "pLatch", 2);
+put(8, 8, "timber", 3);
+cue("lock", 8, 8, () => lockAt(8, 8, true), fit, 126, 2);
+cue("weigh", 8, 8, () => {
+    scene.item("scale", "spanner", point(8.36, 9.61, 1.75));
+    scene.moveItem("scale", [0, 0, -.47], 12);
+    wait(75);
+    scene.removeItem("scale");
+}, watch);
+cue("free", 8, 8, () => lockAt(8, 8, false), clear, 126, 2);
+done(8, 8);
