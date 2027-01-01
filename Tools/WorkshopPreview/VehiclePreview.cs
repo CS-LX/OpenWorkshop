@@ -23,6 +23,7 @@ internal static partial class PlatformPreview {
 
     static void CheckVehicles(Func<ValuesDictionary,SubsystemMovingBlocks> load,Func<Point3,int?> read,
         Action<Point3,int> place,Action<VehicleBody,Dictionary<Point3,int>,string,Vector3,Vector3,float> photo) {
+        CheckTractor(load,read,place,photo);
         int level=192;
         foreach (var kind in new[]{Part.Wheel,Part.Pontoon,Part.LiftFan}) {
             level+=12;
@@ -61,7 +62,7 @@ internal static partial class PlatformPreview {
             var helm=new Station(origin+Point3.UnitY,Part.Helm,0);
             var roof=origin+3*Point3.UnitY;
             place(roof,GraniteBlock.Index);
-            Require(transport.Launch(helm,2,out _)==PlatformCommand.Blocked &&
+            Require(transport.Assemble(helm,out _)==PlatformCommand.Blocked &&
                 parts.All(p=>read(p.Key)==p.Value),"Ceiling veto consumed frame");
             place(roof,0);
             var bodies=sets.Project.FindSubsystem<SubsystemBodies>(true);
@@ -87,10 +88,14 @@ internal static partial class PlatformPreview {
             var players=new SubsystemPlayers();
             sets.Project.m_subsystems.Add(players);
             players.m_componentPlayers.Add(player);
-            var status=transport.Launch(helm,2,out var v,player);
-            Require(status==(flying ? PlatformCommand.Flying : PlatformCommand.Piloting) &&
-                parts.All(p=>read(p.Key)==0),"Launch failed "+kind+" "+status);
+            var status=transport.Assemble(helm,out var v,player);
+            Require(status==PlatformCommand.Assembled && v!.Parked && parts.All(p=>read(p.Key)==0),
+                "Assembly failed "+kind+" "+status);
             var body=v!;
+            transport.Update();
+            Require(body.Parked && body.Pilot==null,"Standing on a parked vehicle took control");
+            Require(transport.Board(body,player)==(flying ? PlatformCommand.Flying : PlatformCommand.Piloting),
+                "Cannot board "+kind);
             int contacts=0;
             float drift=0;
             void Shoot(string name,Vector3 eye,float width,float aim=.36f,bool floor=true) {
@@ -176,13 +181,26 @@ internal static partial class PlatformPreview {
             Step(360,new(0,0,Park:true));
             Require(status==PlatformCommand.Parked && transport.DrivenBy(2)==null && lost==0,
                 $"Cannot park {kind} {body.Origin} {status} {body.Velocity} {body.Displaced}");
+            var stop=body.Origin;
+            float stoppedYaw=body.Yaw;
+            controls.m_playerInput=default;
+            for (int i=0;i<60;i++) transport.Update(WorkshopLine.Step);
+            Require(body.Parked && body.Origin==stop && body.Yaw==stoppedYaw && transport.DrivenBy(2)==null &&
+                body.Grid.Cells.All(c=>VehicleBody.Water(read(Terrain.ToCell(body.World(c.Key)))??0) ||
+                    read(Terrain.ToCell(body.World(c.Key)))==0),"Parking snapped back to terrain");
+            Require(transport.PickVehicle(new Ray3(body.Foot+Vector3.UnitY,-Vector3.UnitY),4,out var parked,out var hit) &&
+                parked==body && hit==Point3.UnitY,"Cannot target parked helm");
+            Require(transport.Board(body,player)==(flying ? PlatformCommand.Flying : PlatformCommand.Piloting),"Reboard failed");
+            Step(360,new(0,0,Park:true));
+            bodies.RemoveBody(rider);
             var anchor=Terrain.ToCell(body.Origin);
+            if (body.Displaced>0) anchor.Y=(int)MathF.Ceiling(body.Origin.Y-.5001f);
+            Require(transport.Disassemble(body)==PlatformCommand.Dismantled,"Manual disassembly failed "+kind);
             Require(body.Grid.Land((int)MathF.Round(body.Yaw/(MathF.PI/2))).All(b=>read(anchor+b.Offset)==b.Value) &&
                 ground.All(p=>read(p.Key)==p.Value),"Destructive parking "+kind);
             transport.Dispose();
             sets.Project.m_subsystems.Remove(players);
-            bodies.RemoveBody(rider);
-            Console.WriteLine($"PASS {kind}: {contacts} pilot contacts, drift {drift:F6}, board, headroom, steer, rider, collision, XML resume, park {anchor}, {parts.Count} cells, 0 drops.");
+            Console.WriteLine($"PASS {kind}: {contacts} pilot contacts, drift {drift:F6}, board, headroom, steer, rider, collision, XML resume, park without snapping, reboard, dismantle {anchor}, {parts.Count} cells, 0 drops.");
         }
     }
 }

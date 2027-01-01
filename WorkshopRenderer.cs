@@ -57,9 +57,18 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
                 BlocksManager.DrawMeshBlock(batch,mesh,WorkshopMeshes.Skin,Color.White,1,ref matrix,env);
             } else BlocksManager.Blocks[id].DrawBlock(batch,value,Color.White,1,ref matrix,env);
         }
+        DrawRig(batch,body.Grid.Rig,root,line,env,poses);
         foreach (var module in body.Grid.Modules) {
             var matrix=module.Frame.Basis*Matrix.CreateTranslation(new Vector3(module.Position)-.5f*Vector3.UnitY)*root;
             DrawMoving(batch,module,line,matrix,env,poses,body.Grid);
+        }
+    }
+
+    static void DrawRig(PrimitivesRenderer3D batch, MobileRig rig, Matrix root, WorkshopLine line,
+        DrawBlockEnvironmentData env,List<Pose> poses) {
+        foreach (var member in rig.Parts) {
+            var mount=member.Frame.Basis*Matrix.CreateTranslation(new Vector3(member.Position)-.5f*Vector3.UnitY)*root;
+            DrawMoving(batch,member,line,mount,env,poses);
         }
     }
 
@@ -84,13 +93,11 @@ internal sealed class WorkshopRenderer(SubsystemTerrain terrain) {
         }
         if (s.Rig is { } rig) {
             var basePoint=new Vector3(s.Anchor)+s.Displacement*new Vector3(s.Rail);
-            foreach (var member in rig.Parts) {
-                var mount=member.Frame.Basis*Matrix.CreateTranslation(basePoint+new Vector3(member.Position)+new Vector3(.5f,0,.5f));
-                DrawMoving(batch,member,line,mount,env,poses);
-            }
+            DrawRig(batch,rig,Matrix.CreateTranslation(basePoint+new Vector3(.5f)),line,env,poses);
         }
         if (s.Swing is { } swing) {
             var matrix=SwingLoad.Transform(s);
+            DrawRig(batch,swing.Rig,matrix,line,env,poses);
             foreach (var member in swing.Cells) {
                 int id=Terrain.ExtractContents(member.Value);
                 var pose=Matrix.CreateTranslation(new Vector3(member.Offset))*matrix;

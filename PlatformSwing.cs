@@ -18,8 +18,6 @@ internal sealed partial class PlatformTransport {
         }
         var result=m_assembly.Trace(drive.Anchor,out var blocks);
         if (result!=PlatformCommand.Ready) return result;
-        // The host binds block entities to translating moving sets only.
-        if (blocks.Any(b=>StructureAssembly.Is(b.Value,Part.Carrier))) return PlatformCommand.LinearOnly;
         if (drive.Speed<=0) return PlatformCommand.Waiting;
         var swing=new SwingLoad(blocks,drive.Dock>0);
         var original=blocks.Select(b=>drive.Anchor+b.Offset).ToHashSet();
@@ -27,7 +25,7 @@ internal sealed partial class PlatformTransport {
         // Test the entire sweep before lifting anything. Retest each short arc
         // while moving because the player can build or enter after departure.
         if (!ClearArc(drive,swing,drive.Dock,target,original)) return PlatformCommand.Blocked;
-        if (!Lift(drive.Anchor,blocks)) return PlatformCommand.Blocked;
+        if (!LiftLocal(drive.Anchor,blocks,swing.Rig,Matrix.Identity)) return PlatformCommand.Blocked;
         drive.Swing=swing;
         drive.StructureMass=swing.Mass;
         drive.PlatformAttached=true;
@@ -50,26 +48,33 @@ internal sealed partial class PlatformTransport {
         return true;
     }
 
-    void PlaceOrDrop(Point3 cell,int value) {
+    bool PlaceOrDrop(Point3 cell,int value) {
         if (Air(m_read(cell))) {
             m_change(cell,value);
-            if (Placed(cell,value)) return;
+            if (Placed(cell,value)) return true;
         }
         m_drop(cell,value);
+        return false;
     }
 
-    void SeatSwing(Station s,int target) {
+    void SeatSwing(Station s,int target,bool removing=false) {
         var swing=s.Swing!;
         var rot=SwingLoad.Rotation(s.Rail,target-s.Dock);
+        var landed=swing.Cells.Select(b=>SwingLoad.Land(b,rot)).ToList();
+        if (!SeatLocal(s.Anchor,landed,swing.Rig,rot)) {
+            if (!removing) { s.State=Condition.Held; return; }
+            for (int i=0;i<landed.Count;i++) {
+                var member=landed[i];
+                var p=s.Anchor+member.Offset;
+                bool placed=PlaceOrDrop(p,member.Value);
+                if (swing.Rig.ChestAt(swing.Cells[i].Offset) is { } cargo) ReturnCargo(p,cargo,placed);
+            }
+        }
         s.Swing=null;
         s.Dock=target;
         s.Displacement=target;
         s.StructureMass=0;
         s.PlatformAttached=false;
-        foreach (var block in swing.Cells) {
-            var member=SwingLoad.Land(block,rot);
-            PlaceOrDrop(s.Anchor+member.Offset,member.Value);
-        }
     }
 
     bool ClearArc(Station s,SwingLoad swing,float from,float to,HashSet<Point3>? original=null) {
@@ -141,16 +146,25 @@ internal sealed partial class PlatformTransport {
         foreach (var s in m_line.Stations)
             if (s.Swing!=null) m_pivots.Add(s);
         foreach (var s in m_pivots) {
-            if (s.Swing is not { } swing || s.Speed<=0) continue;
+            if (s.Swing is not { } swing) continue;
             int target=swing.Returning ? 0 : s.Range;
+            bool tilted=s.Kind==Part.Hinge && swing.Rig.Parts.Count>0 && target!=s.Dock;
+            if (s.Speed<=0 || tilted && s.Displacement==target) {
+                foreach (var tool in swing.Rig.Parts) tool.Speed=0;
+                continue;
+            }
             float delta=s.Speed*dt/(1+.05f*swing.Mass);
             float next=s.Displacement+Math.Clamp(target-s.Displacement,-delta,delta);
             if (!ClearArc(s,swing,s.Displacement,next)) {
                 s.State=Condition.Held;
                 continue;
             }
+            var previous=SwingLoad.Transform(s);
             s.Displacement=next;
-            if (Math.Abs(target-next)<.00001f) SeatSwing(s,target);
+            swing.Rig.Move(previous,SwingLoad.Transform(s),dt,m_work);
+            // An inverted gearbox or chest cannot be represented by an upright
+            // terrain block. Hold it assembled at the far end until reversal.
+            if (Math.Abs(target-next)<.00001f && !tilted) SeatSwing(s,target);
         }
     }
 }

@@ -8,6 +8,7 @@ namespace OpenWorkshop;
 // Terrain never receives rounded intermediate poses.
 internal sealed class SwingLoad(List<MovingBlock> cells,bool returning) {
     public readonly List<MovingBlock> Cells=cells;
+    public readonly MobileRig Rig=new(cells);
     public bool Returning=returning;
     public readonly int Mass=cells.Sum(c=>StructureAssembly.Mass(c.Value));
     public readonly float Radius=cells.Max(c=>new Vector3(c.Offset).Length())+.87f;
@@ -18,7 +19,7 @@ internal sealed class SwingLoad(List<MovingBlock> cells,bool returning) {
             axis.Y!=0 ? Matrix.CreateRotationY(angle*axis.Y) : Matrix.CreateRotationZ(angle*axis.Z);
     }
 
-    static Point3 Rotated(Point3 v,Matrix rotation) {
+    public static Point3 Rotated(Point3 v,Matrix rotation) {
         Vector3 p=Vector3.Transform(new Vector3(v),rotation);
         return new((int)MathF.Round(p.X),(int)MathF.Round(p.Y),(int)MathF.Round(p.Z));
     }
@@ -27,10 +28,14 @@ internal sealed class SwingLoad(List<MovingBlock> cells,bool returning) {
         int Turn(int face) => Array.IndexOf(Layout.Steps,Rotated(Layout.Steps[face],rotation));
         int value=block.Value;
         if (StructureAssembly.Is(value,Part.Latch) || StructureAssembly.Is(value,Part.Truss) ||
-            Terrain.ExtractContents(value)==WorkshopBlock.Index && WorkshopBlock.Kind(value).IsVehicle()) {
+            Terrain.ExtractContents(value)==WorkshopBlock.Index &&
+            (WorkshopBlock.Kind(value).IsVehicle() || WorkshopBlock.Kind(value).IsMobileTool() || WorkshopBlock.Kind(value)==Part.Carrier)) {
             var frame=WorkshopBlock.Frame(value);
             int next=WorkshopBlock.Make(WorkshopBlock.Kind(value),Turn(frame.Front),Turn(frame.Up));
             value=Terrain.ReplaceData(value,Terrain.ExtractData(next)|(Terrain.ExtractData(value)&WorkshopBlock.LockBit));
+        } else if (Terrain.ExtractContents(value)==ChestBlock.Index) {
+            int data=Terrain.ExtractData(value);
+            value=Terrain.ReplaceData(value,(data&~3)|Turn(data&3));
         } else if (StructureAssembly.IsLog(Terrain.ExtractContents(value))) {
             int data=Terrain.ExtractData(value);
             value=Terrain.ReplaceData(value,WoodBlock.SetCutFace(data,Turn(WoodBlock.GetCutFace(data))));
@@ -43,6 +48,7 @@ internal sealed class SwingLoad(List<MovingBlock> cells,bool returning) {
         Rotation(s.Rail,s.Displacement-s.Dock)*Matrix.CreateTranslation(Center(s));
 
     public void Save(ValuesDictionary data,float displacement) {
+        Rig.Save(data);
         data.SetValue("SwingPosition",displacement);
         data.SetValue("SwingReturn",Returning);
         var parts=new ValuesDictionary();
@@ -64,6 +70,7 @@ internal sealed class SwingLoad(List<MovingBlock> cells,bool returning) {
         if (parts.Count==0) return;
         s.Swing=new SwingLoad(parts,data.GetValue<bool>("SwingReturn"));
         s.Displacement=Math.Clamp(data.GetValue<float>("SwingPosition"),0,s.Range);
+        s.Swing.Rig.Restore(data);
         s.StructureMass=s.Swing.Mass;
         s.PlatformAttached=true;
     }

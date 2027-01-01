@@ -5,8 +5,9 @@ namespace OpenWorkshop;
 
 internal enum PlatformCommand {
     Home, Range, Changed, Missing, Blocked, Waiting, Ready, Unknown, TooLarge, Overload,
-    NoFrame, Unsupported, Locked, Released, Protected, NeedRack, NeedPulley, Angle, LinearOnly, BadMount,
-    NeedHelm, NeedMotor, AlignWheel, NeedRunningGear, Heavy, Board, Piloting, Flying, Parked, NoBerth, Resumed
+    NoFrame, Unsupported, Locked, Released, Protected, NeedRack, NeedPulley, Angle, BadMount,
+    NeedHelm, NeedMotor, AlignWheel, NeedRunningGear, Heavy, Board, Piloting, Flying, Parked, NoBerth, Resumed,
+    Assembled, Dismantled, InUse, ToolsOn, ToolsOff, Engaged, Disengaged, Towing, Unhitched, StepOff
 }
 
 // Move decks or explicitly framed loads. The host owns their collision,
@@ -135,7 +136,7 @@ internal sealed partial class PlatformTransport : IDisposable {
 
     public void Detach(Station drive) {
         if (!drive.Kind.IsPlatformDrive()) return;
-        if (drive.Swing!=null) SeatSwing(drive,drive.Dock);
+        if (drive.Swing!=null) SeatSwing(drive,drive.Dock,true);
         if (m_sets.FindMovingBlocks(Id,drive.Position) is SubsystemMovingBlocks.MovingBlockSet set &&
             !Dock(set,drive)) {
             // Drive dismantled at a chunk seam. This independently saved set must
@@ -150,7 +151,8 @@ internal sealed partial class PlatformTransport : IDisposable {
         drive.WorkedAt=-1;
     }
 
-    public PlatformCommand UseSpanner(Station station,out int count,out int mass) {
+    public PlatformCommand UseSpanner(Station station,out int count,out int mass,out int capacity) {
+        capacity=StructureAssembly.MaxMass;
         count=mass=0;
         if (station.Kind==Part.Latch) return m_assembly.Toggle(station.Position,m_change);
         if (station.Kind.IsPlatformDrive() && m_sets.FindMovingBlocks(Id,station.Position) is { } active) {
@@ -165,7 +167,11 @@ internal sealed partial class PlatformTransport : IDisposable {
         }
         var anchor=station.Kind.IsPivot() ? station.Anchor :
             station.Kind.IsPlatformDrive() ? station.Anchor+station.Rail*station.Dock : station.Position;
-        var result=Scan(anchor,out var blocks);
+        var result=station.Kind==Part.Truss ? m_assembly.Trace(anchor,out var blocks,true) : Scan(anchor,out blocks);
+        if (station.Kind==Part.Truss) {
+            if (blocks.Any(b=>StructureAssembly.Is(b.Value,Part.Helm))) capacity=StructureAssembly.VehicleMass;
+            else result=Scan(anchor,out blocks);
+        }
         if (result==PlatformCommand.Ready) {
             count=blocks.Count;
             mass=blocks.Sum(b=>StructureAssembly.Mass(b.Value));

@@ -8,27 +8,24 @@ internal sealed partial class PlatformTransport {
     readonly List<VehicleBody> m_vehicles=[];
     float m_vehicleTime;
 
-    internal VehicleBody? DrivenBy(int driver) => m_vehicles.Find(v=>v.Driver==driver);
+    internal VehicleBody? DrivenBy(int driver) => driver<0 ? null : m_vehicles.Find(v=>v.Driver==driver);
 
-    internal PlatformCommand Launch(Station helm,int driver,out VehicleBody? vehicle,ComponentPlayer? pilot=null) {
+    internal PlatformCommand Assemble(Station helm,out VehicleBody? vehicle,ComponentPlayer? builder=null) {
         vehicle=null;
-        if (helm.Kind!=Part.Helm || driver>=0 && DrivenBy(driver)!=null) return PlatformCommand.NeedHelm;
+        if (helm.Kind!=Part.Helm) return PlatformCommand.NeedHelm;
         var anchor=helm.Position-Point3.UnitY;
         var result=m_assembly.Trace(anchor,out var blocks,true);
         if (result!=PlatformCommand.Ready) return result;
         var grid=new VehicleGrid(blocks,helm.Face);
         result=grid.Validate();
         if (result!=PlatformCommand.Ready) return result;
-        var body=new VehicleBody(grid,new Vector3(anchor)+new Vector3(.5f),helm.Face*MathF.PI/2,driver) { Pilot=pilot };
-        if (pilot!=null && (pilot.ComponentBody.ParentBody!=null ||
-            Vector3.DistanceSquared(pilot.ComponentBody.Position,body.Foot)>.48f*.48f)) return PlatformCommand.Board;
+        var body=new VehicleBody(grid,new Vector3(anchor)+new Vector3(.5f),helm.Face*MathF.PI/2,-1);
         var original=blocks.Select(b=>anchor+b.Offset).ToHashSet();
-        if (!ClearVehicle(body,body.Origin,body.Yaw,original)) return PlatformCommand.Blocked;
-        if (!Lift(anchor,blocks)) return PlatformCommand.Protected;
+        if (!ClearVehicle(body,body.Origin,body.Yaw,original,builder)) return PlatformCommand.Blocked;
+        if (!LiftLocal(anchor,blocks,grid.Rig,SwingLoad.Rotation(Point3.UnitY,-helm.Face))) return PlatformCommand.Protected;
         m_vehicles.Add(body);
         vehicle=body;
-        SeatPilot(body,0);
-        return grid.Fans>0 ? PlatformCommand.Flying : PlatformCommand.Piloting;
+        return PlatformCommand.Assembled;
     }
 
     static void SeatPilot(VehicleBody vehicle,float delta) {
@@ -41,9 +38,9 @@ internal sealed partial class PlatformTransport {
         body.StandingOnVelocity=Vector3.Zero;
     }
 
-    // Both the launch volume and the complete parking sweep reserve headroom
+    // Both the assembly volume and the complete dismantling sweep reserve headroom
     // above the helm. The vehicle must never push its driver into a ceiling.
-    bool ClearVehicle(VehicleBody body,Vector3 origin,float yaw,HashSet<Point3>? original=null) {
+    bool ClearVehicle(VehicleBody body,Vector3 origin,float yaw,HashSet<Point3>? original=null,ComponentPlayer? builder=null) {
         var rotation=Matrix.CreateRotationY(yaw);
         var ext=new Vector3(Math.Max(4,body.Grid.Radius));
         var low=origin-ext;
@@ -66,7 +63,7 @@ internal sealed partial class PlatformTransport {
                     }
             for (int i=0;i<m_nearby.Count;i++) {
                 var actor=m_nearby.Array[i];
-                if (actor!=body.Pilot?.ComponentBody && actor.TerrainCollidable && cell.Overlaps(actor.BoundingBox)) return false;
+                if (actor!=(body.Pilot ?? builder)?.ComponentBody && actor.TerrainCollidable && cell.Overlaps(actor.BoundingBox)) return false;
             }
             for (int i=0;i<m_others.Count;i++)
                 if (cell.Overlaps(m_others.Array[i].BoundingBox(false))) return false;
@@ -130,18 +127,40 @@ internal sealed partial class PlatformTransport {
         body.Origin=planar+Vector3.UnitY*dy;
         body.Yaw=yaw;
         body.Animate(start,angle);
+        var oldPose=Matrix.CreateRotationY(angle)*Matrix.CreateTranslation(start);
+        body.Grid.Rig.Move(oldPose,body.Pose,WorkshopLine.Step,m_work);
         SeatPilot(body,yaw-angle);
         if (body.Parking && (body.OnGround || body.Displaced>0) &&
             body.Velocity.X*body.Velocity.X+body.Velocity.Z*body.Velocity.Z<.01f && Math.Abs(body.Spin)<.05f) {
-            if (TryPark(body)) return PlatformCommand.Parked;
+            body.Velocity=Vector3.Zero;
+            body.Spin=0;
+            body.Driver=-1;
+            body.Pilot=null;
             body.Parking=false;
             body.Target=body.Origin.Y;
-            return PlatformCommand.NoBerth;
+            body.Grid.Rig.Idle(body.Pose,0,m_work);
+            return PlatformCommand.Parked;
         }
         return body.Held ? PlatformCommand.Blocked : PlatformCommand.Piloting;
     }
 
-    bool TryPark(VehicleBody body) {
+    internal PlatformCommand Board(VehicleBody body,ComponentPlayer player) {
+        int driver=player.PlayerData.PlayerIndex;
+        if (!m_vehicles.Contains(body) || !body.Parked || body.TowDriver>=0 || DrivenBy(driver)!=null ||
+            player.ComponentBody.ParentBody!=null) return PlatformCommand.InUse;
+        body.Pilot=player;
+        if (!ClearVehicle(body,body.Origin,body.Yaw)) {
+            body.Pilot=null;
+            return PlatformCommand.Blocked;
+        }
+        body.Driver=driver;
+        body.Grid.Rig.StationaryPower=false;
+        SeatPilot(body,0);
+        return body.Grid.Fans>0 ? PlatformCommand.Flying : PlatformCommand.Piloting;
+    }
+
+    internal PlatformCommand Disassemble(VehicleBody body) {
+        if (!m_vehicles.Contains(body) || !body.Parked || body.TowDriver>=0) return PlatformCommand.InUse;
         int turn=(int)MathF.Round(body.Yaw/(MathF.PI/2));
         float yaw=turn*MathF.PI/2;
         var anchor=Grid(body.Origin-new Vector3(.5f));
@@ -151,23 +170,20 @@ internal sealed partial class PlatformTransport {
         bool supported=false;
         foreach (var block in blocks) {
             var p=anchor+block.Offset;
-            if (!Air(m_read(p))) return false;
+            if (!Air(m_read(p))) return PlatformCommand.NoBerth;
             if (m_read(p-Point3.UnitY) is int floor && Terrain.ExtractContents(floor)!=0) supported=true;
         }
-        if (!supported) return false;
+        if (!supported) return PlatformCommand.NoBerth;
         float arc=Vector3.Distance(target,body.Origin)+Math.Abs(yaw-body.Yaw)*body.Grid.Radius;
         int steps=Math.Max(1,(int)MathF.Ceiling(arc/.04f));
         for (int i=1;i<=steps;i++) {
             float t=(float)i/steps;
-            if (!ClearVehicle(body,Vector3.Lerp(body.Origin,target,t),body.Yaw+(yaw-body.Yaw)*t)) return false;
+            if (!ClearVehicle(body,Vector3.Lerp(body.Origin,target,t),body.Yaw+(yaw-body.Yaw)*t)) return PlatformCommand.NoBerth;
         }
-        float delta=yaw-body.Yaw;
-        body.Origin=target;
-        body.Yaw=yaw;
-        SeatPilot(body,delta);
+        if (!SeatLocal(anchor,blocks,body.Grid.Rig,SwingLoad.Rotation(Point3.UnitY,turn&3)))
+            return PlatformCommand.Protected;
         m_vehicles.Remove(body);
-        foreach (var block in blocks) PlaceOrDrop(anchor+block.Offset,block.Value);
-        return true;
+        return PlatformCommand.Dismantled;
     }
 
     static void Notify(ComponentPlayer player,PlatformCommand status) =>
@@ -180,8 +196,15 @@ internal sealed partial class PlatformTransport {
         m_vehicleTime-=steps*WorkshopLine.Step;
         var players=m_sets.Project.FindSubsystem<SubsystemPlayers>(false);
         if (players==null) return;
+        foreach (var actor in players.ComponentPlayers)
+            if (DrivenBy(actor.PlayerData.PlayerIndex)==null) InteractWithVehicle(actor);
         for (int i=m_vehicles.Count-1;i>=0;i--) {
             var v=m_vehicles[i];
+            if (v.Parked) {
+                if (v.TowDriver>=0) Tow(v,players,steps);
+                else if (m_read(Terrain.ToCell(v.Origin))!=null) v.Grid.Rig.Idle(v.Pose,steps*WorkshopLine.Step,m_work);
+                continue;
+            }
             var pilot=players.ComponentPlayers.FirstOrDefault(p=>p.PlayerData.PlayerIndex==v.Driver);
             if (pilot==null && v.Driver>=0) { v.Pilot=null; continue; }
             if (pilot!=null && (pilot.ComponentHealth.Health<=0 || pilot.ComponentBody.ParentBody!=null ||
@@ -189,12 +212,6 @@ internal sealed partial class PlatformTransport {
                 v.Driver=-1;
                 v.Pilot=pilot=null;
                 v.Parking=true;
-            }
-            if (pilot==null && !v.Parking) {
-                pilot=players.ComponentPlayers.FirstOrDefault(p=>p.ComponentHealth.Health>0 && p.ComponentBody.ParentBody==null &&
-                    Vector3.DistanceSquared(p.ComponentBody.Position,v.Foot)<.2f);
-                if (pilot==null) continue;
-                v.Driver=pilot.PlayerData.PlayerIndex;
             }
             PilotInput command=default;
             if (pilot!=null) {
@@ -206,7 +223,7 @@ internal sealed partial class PlatformTransport {
             }
             for (int j=0;j<steps;j++) {
                 var status=StepVehicle(v,command);
-                if (status is PlatformCommand.Parked or PlatformCommand.NoBerth) {
+                if (status==PlatformCommand.Parked) {
                     if (pilot!=null) Notify(pilot,status);
                     break;
                 }

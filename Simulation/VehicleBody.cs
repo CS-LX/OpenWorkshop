@@ -26,6 +26,7 @@ internal sealed class VehicleGrid {
     public IEnumerable<KeyValuePair<Point3,int>> Cells => m_cells;
     public int At(Point3 p) => m_cells.GetValueOrDefault(p);
     public readonly List<Station> Modules=[];
+    public readonly MobileRig Rig;
     public readonly float Mass;
     public readonly Vector3 Center;
     public readonly float YawInertia;
@@ -60,6 +61,7 @@ internal sealed class VehicleGrid {
                 case Part.LiftFan: Fans++; break;
             }
         }
+        Rig=new MobileRig(m_cells.Select(c=>new MovingBlock { Offset=c.Key, Value=c.Value }));
         if (Mass<=0) throw new ArgumentException("Empty vehicle");
         Center/=Mass;
         foreach (var (offset,value) in m_cells) {
@@ -105,6 +107,9 @@ internal sealed class VehicleBody(VehicleGrid grid,Vector3 origin,float yaw,int 
     public float Target=origin.Y;
     public int Driver=driver;
     public bool Parking;
+    public bool Parked => Driver<0 && !Parking;
+    public int TowDriver=-1;
+    public Point3 Hitch;
     public bool OnGround;
     public float Displaced;
     public bool Held;
@@ -222,6 +227,7 @@ internal sealed class VehicleBody(VehicleGrid grid,Vector3 origin,float yaw,int 
 
     public ValuesDictionary Save() {
         var data=new ValuesDictionary();
+        Grid.Rig.Save(data);
         data.SetValue("Origin",Origin);
         data.SetValue("Velocity",Velocity);
         data.SetValue("Yaw",Yaw);
@@ -232,6 +238,7 @@ internal sealed class VehicleBody(VehicleGrid grid,Vector3 origin,float yaw,int 
         data.SetValue("GoalY",Target);
         data.SetValue("Pilot",Driver);
         data.SetValue("Park",Parking);
+        data.SetValue("Displaced",Displaced);
         var cells=new ValuesDictionary();
         foreach (var (p,v) in Grid.Cells) {
             var cell=new ValuesDictionary();
@@ -255,10 +262,12 @@ internal sealed class VehicleBody(VehicleGrid grid,Vector3 origin,float yaw,int 
             angles[p]=item.GetValue("Turns",0f);
         }
         var grid=new VehicleGrid(blocks,0);
+        grid.Rig.Restore(data);
         var body=new VehicleBody(grid,data.GetValue<Vector3>("Origin"),data.GetValue<float>("Yaw"),data.GetValue<int>("Pilot")) {
             Velocity=data.GetValue<Vector3>("Velocity"),Spin=data.GetValue<float>("Spin"),
             Steering=data.GetValue<float>("Steer"),Rotor=data.GetValue<float>("Rotor"),
-            Elevation=data.GetValue<float>("HomeY"),Target=data.GetValue<float>("GoalY"),Parking=data.GetValue("Park",false)
+            Elevation=data.GetValue<float>("HomeY"),Target=data.GetValue<float>("GoalY"),Parking=data.GetValue("Park",false),
+            Displaced=data.GetValue("Displaced",0f)
         };
         foreach (var part in grid.Modules) {
             part.Turns=angles[part.Position];

@@ -40,7 +40,7 @@ internal static partial class PlatformPreview {
             clamps.Add(bolt);
             Add(bolt.Position,WorkshopBlock.Make(Part.Latch));
             Add(bolt.Position+Point3.UnitY,Terrain.MakeBlockValue(x<0?PlanksBlock.Index:GraniteBlock.Index,0,x<0?9:0));
-            Require(transport.UseSpanner(bolt,out _,out _)==PlatformCommand.Locked,"Wrench failed to lock");
+            Require(transport.UseSpanner(bolt,out _,out _,out _)==PlatformCommand.Locked,"Wrench failed to lock");
             shape[bolt.Position]=read(bolt.Position)!.Value;
         }
         // An unrelated column lies inside the traverse envelope, in the centre of the U.
@@ -55,7 +55,7 @@ internal static partial class PlatformPreview {
             }
         }
         Step(45);
-        Require(transport.UseSpanner(drive,out int count,out int mass)==PlatformCommand.Ready && count==9 && mass==19,
+        Require(transport.UseSpanner(drive,out int count,out int mass,out _)==PlatformCommand.Ready && count==9 && mass==19,
             $"Bad frame count/weight {count}/{mass}");
         protectedCargo=clamps[0].Position+Point3.UnitY;
         Require(transport.Command(drive,false)==PlatformCommand.Blocked && !drive.PlatformAttached &&
@@ -72,7 +72,7 @@ internal static partial class PlatformPreview {
         }
         Until(.38f);
         photo(line,Active(),kind+"-frame-low");
-        Require(transport.UseSpanner(drive,out int movingCount,out int movingMass)==PlatformCommand.Ready &&
+        Require(transport.UseSpanner(drive,out int movingCount,out int movingMass,out _)==PlatformCommand.Ready &&
             movingCount==count && movingMass==mass,"Moving weight changed");
         var before=Active().Position;
         var saved=new ValuesDictionary();
@@ -100,8 +100,8 @@ internal static partial class PlatformPreview {
         var release=new Station(clamps[0].Position+shift,Part.Latch,0);
         var payload=release.Position+Point3.UnitY;
         var wood=read(payload);
-        Require(transport.UseSpanner(release,out _,out _)==PlatformCommand.Released,"Cannot release landed block");
-        Require(transport.UseSpanner(drive,out count,out int lighter)==PlatformCommand.Ready && count==8 && lighter==17,
+        Require(transport.UseSpanner(release,out _,out _,out _)==PlatformCommand.Released,"Cannot release landed block");
+        Require(transport.UseSpanner(drive,out count,out int lighter,out _)==PlatformCommand.Ready && count==8 && lighter==17,
             "Unlocked cargo still contributes mass");
         motor.Wind(); motor.Wind();
         Require(transport.Command(drive,false)==PlatformCommand.Changed,"Cannot return empty clamp");

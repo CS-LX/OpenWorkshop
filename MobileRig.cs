@@ -1,14 +1,23 @@
 using Engine;
 using Game;
 using SCIENEW.ProductionIO;
+using TemplatesDatabase;
 
 namespace OpenWorkshop;
 
-// Mobile stations use set-local coordinates. The host owns all chest slots, even
-// in flight. Resolving the entity on each stroke also respects a reloaded world.
+// Tools and chests use the same local frame on a translating set, pivot or vehicle.
+// Native moving sets own their block entities. Other poses carry actual chest slots
+// in the saved assembly and only hand them back when it becomes terrain again.
 internal sealed class MobileRig {
-    readonly List<MovingBlock> m_chests = [];
-    public readonly List<Station> Parts = [];
+    readonly List<MovingBlock> m_chests=[];
+    readonly List<(Station Tool,Point3 Cell)> m_contacts=[];
+    readonly Dictionary<Point3,ComponentChest> m_cargo=[];
+    public readonly List<Station> Parts=[];
+    public bool Enabled=true;
+    public bool StationaryPower;
+    public bool Started;
+    float m_cycle;
+    ComponentChest[] m_boxes=[];
 
     public MobileRig(IEnumerable<MovingBlock> blocks) {
         foreach (var b in blocks) {
@@ -20,13 +29,126 @@ internal sealed class MobileRig {
         }
     }
 
+    public ComponentChest? ChestAt(Point3 p) => m_cargo.GetValueOrDefault(p);
+
+    public void Attach(Point3 p,ComponentChest chest) {
+        m_cargo.Add(p,chest);
+        m_boxes=m_cargo.Values.ToArray();
+    }
+
     public void Pose(float distance) {
         foreach (var s in Parts) s.Turns=distance;
     }
 
-    public void Stroke(Point3 origin, MobileWork work) {
+    public void Stroke(Point3 origin,MobileWork work) {
         var boxes=m_chests.Select(work.MovingChest).OfType<ComponentChest>().ToArray();
         work.Stroke(origin,Parts,boxes);
+    }
+
+    // Sample the tip, not the chassis centre. Both ends are accepted poses, never a
+    // prediction of the next tick. The previous endpoint is implicit in the saved pose.
+    public void Move(Matrix from,Matrix to,float dt,MobileWork work) {
+        if (Parts.Count==0 || dt<=0) return;
+        if (from==to) {
+            foreach (var s in Parts) s.Speed=0;
+            return;
+        }
+        m_contacts.Clear();
+        foreach (var s in Parts) {
+            var local=new Vector3(s.Kind==Part.Mill || s.Kind==Part.Carrier ? s.Position : s.Forward);
+            var a=Vector3.Transform(local,from);
+            var b=Vector3.Transform(local,to);
+            float travel=Vector3.Distance(a,b);
+            s.Speed=Enabled ? travel/dt : 0;
+            if (!Enabled) { s.ToolReach=false; continue; }
+            s.Turns+=travel;
+            if (!s.Kind.IsMobileTool()) continue;
+            var previous=Terrain.ToCell(a);
+            if (s.Kind==Part.Tiller) {
+                s.ToolReach=to.Up.Y>.999f && work.CanReach(Terrain.ToCell(b));
+                if (from.Up.Y<.999f || to.Up.Y<.999f) continue;
+            }
+            if (!Started) m_contacts.Add((s,previous));
+            // Cross exact voxel faces. Sampling every few centimetres can miss
+            // an arbitrarily short segment near a corner during a steering turn.
+            var end=Terrain.ToCell(b);
+            var d=b-a;
+            int x=Math.Sign(d.X),y=Math.Sign(d.Y),z=Math.Sign(d.Z);
+            static float Next(int cell,float a,float d,int sign) =>
+                sign==0 ? float.PositiveInfinity : (cell+(sign>0 ? 1 : 0)-a)/d;
+            while (previous!=end) {
+                float tx=previous.X==end.X ? float.PositiveInfinity : Next(previous.X,a.X,d.X,x);
+                float ty=previous.Y==end.Y ? float.PositiveInfinity : Next(previous.Y,a.Y,d.Y,y);
+                float tz=previous.Z==end.Z ? float.PositiveInfinity : Next(previous.Z,a.Z,d.Z,z);
+                float t=Math.Min(tx,Math.Min(ty,tz));
+                if (tx==t) previous.X+=x;
+                if (ty==t) previous.Y+=y;
+                if (tz==t) previous.Z+=z;
+                m_contacts.Add((s,previous));
+            }
+        }
+        Started=true;
+        work.Apply(m_contacts,m_boxes);
+    }
+
+    public void Idle(Matrix pose,float dt,MobileWork work) {
+        if (Parts.Count==0) return;
+        bool powered=Enabled && StationaryPower;
+        foreach (var s in Parts) {
+            s.Speed=powered ? 1 : 0;
+            if (powered) s.Turns+=dt;
+            if (s.Kind==Part.Tiller) s.ToolReach=powered && work.CanReach(Terrain.ToCell(Vector3.Transform(new Vector3(s.Forward),pose)));
+        }
+        if (!powered) return;
+        m_cycle+=dt;
+        if (m_cycle<1) return;
+        m_cycle-=1;
+        m_contacts.Clear();
+        foreach (var s in Parts)
+            if (s.Kind.IsMobileTool()) m_contacts.Add((s,Terrain.ToCell(Vector3.Transform(new Vector3(s.Forward),pose))));
+        work.Apply(m_contacts,m_boxes);
+    }
+
+    public void Save(ValuesDictionary data) {
+        if (Parts.Count==0) return;
+        var rig=new ValuesDictionary();
+        rig.SetValue("Started",Started);
+        rig.SetValue("Enabled",Enabled);
+        rig.SetValue("Power",StationaryPower);
+        rig.SetValue("Cycle",m_cycle);
+        var cargo=new ValuesDictionary();
+        foreach (var (p,chest) in m_cargo) {
+            var box=new ValuesDictionary();
+            box.SetValue("Offset",p);
+            box.SetValue("Size",chest.SlotsCount);
+            for (int i=0;i<chest.SlotsCount;i++) {
+                int count=chest.GetSlotCount(i);
+                if (count<=0) continue;
+                box.SetValue("Value"+i,chest.GetSlotValue(i));
+                box.SetValue("Count"+i,count);
+            }
+            cargo.SetValue(cargo.Count.ToString(),box);
+        }
+        rig.SetValue("Cargo",cargo);
+        for (int i=0;i<Parts.Count;i++) rig.SetValue("Phase"+i,Parts[i].Turns);
+        data.SetValue("Rig",rig);
+    }
+
+    public void Restore(ValuesDictionary data) {
+        if (data.GetValue<ValuesDictionary?>("Rig",null) is not { } rig) return;
+        Started=rig.GetValue<bool>("Started");
+        Enabled=rig.GetValue<bool>("Enabled");
+        StationaryPower=rig.GetValue<bool>("Power");
+        m_cycle=rig.GetValue<float>("Cycle");
+        foreach (var entry in rig.GetValue<ValuesDictionary>("Cargo")) {
+            var box=(ValuesDictionary)entry.Value;
+            var chest=new ComponentChest();
+            int size=box.GetValue<int>("Size");
+            for (int i=0;i<size;i++)
+                chest.m_slots.Add(new() { Value=box.GetValue("Value"+i,0), Count=box.GetValue("Count"+i,0) });
+            Attach(box.GetValue<Point3>("Offset"),chest);
+        }
+        for (int i=0;i<Parts.Count;i++) Parts[i].Turns=rig.GetValue("Phase"+i,0f);
     }
 }
 
@@ -93,6 +215,7 @@ internal static class MobileStock {
 internal sealed class MobileWork(SubsystemTerrain terrain,SubsystemBlockEntities? entities,
     Func<Point3,int?> read,Action<Point3,int> change) {
     readonly List<BlockDropValue> m_drops=[];
+    readonly List<(Station Tool,Point3 Cell)> m_stroke=[];
     public ComponentChest? MovingChest(MovingBlock block) =>
         entities?.GetBlockEntity(block)?.Entity.FindComponent<ComponentChest>();
     public IInventory? Inventory(Point3 p) => entities?.GetBlockEntity(p)?.Entity.FindComponent<IInventory>();
@@ -110,9 +233,17 @@ internal sealed class MobileWork(SubsystemTerrain terrain,SubsystemBlockEntities
         read(p) is { } front && Terrain.ExtractContents(front)==0 &&
         read(p-Point3.UnitY) is { } above && Terrain.ExtractContents(above)==0;
 
-    public bool Work(Station tool,Point3 origin,ComponentChest[] boxes) {
+    public bool Work(Station tool,Point3 origin,ComponentChest[] boxes) => WorkCell(tool,origin+tool.Forward,boxes);
+
+    public void Apply(List<(Station Tool,Point3 Cell)> contacts,ComponentChest[] boxes) {
+        foreach (var (tool,p) in contacts)
+            if (tool.Kind!=Part.Mill) WorkCell(tool,p,boxes);
+        foreach (var (tool,p) in contacts)
+            if (tool.Kind==Part.Mill) WorkCell(tool,p,boxes);
+    }
+
+    bool WorkCell(Station tool,Point3 p,ComponentChest[] boxes) {
         if (tool.Kind==Part.Mill) return boxes.Any(c=>MobileStock.Mill(c,WorkshopWorld.Lookup));
-        var p=origin+tool.Forward;
         if (read(p) is not { } value) return false;
         int id=Terrain.ExtractContents(value);
         if (tool.Kind==Part.Grab) {
@@ -130,16 +261,18 @@ internal sealed class MobileWork(SubsystemTerrain terrain,SubsystemBlockEntities
             tool.Kind==Part.Saw && StructureAssembly.IsLog(id))) return false;
         m_drops.Clear();
         BlocksManager.Blocks[id].GetDropValues(terrain,value,0,3,m_drops,out _);
-        // Reject modded blocks with multiple byproducts rather than losing the extras.
+        // Experience is not a cargo stack. A random XP roll must not leave a hole
+        // in a row of drilled cells. Still reject multiple physical byproducts.
+        m_drops.RemoveAll(d=>Terrain.ExtractContents(d.Value)==ExperienceBlock.Index);
         return m_drops.Count==1 && MobileStock.Harvest(boxes,m_drops[0],()=>Replace(p,value,0));
     }
 
     public void Stroke(Point3 origin,List<Station> tools,ComponentChest[] boxes) {
         // Feed before forming, then dispatch. Slot order is stable across save/load.
+        m_stroke.Clear();
         foreach (var s in tools)
-            if (s.Kind.IsMobileTool() && s.Kind!=Part.Mill) Work(s,origin,boxes);
-        foreach (var s in tools)
-            if (s.Kind==Part.Mill) Work(s,origin,boxes);
+            if (s.Kind.IsMobileTool()) m_stroke.Add((s,origin+s.Forward));
+        Apply(m_stroke,boxes);
         // The first slot often still holds unprocessed ingots on a short run.
         Func<int,bool>? reserve=tools.Any(s=>s.Kind==Part.Mill) ? MobileStock.Feedstock : null;
         foreach (var s in tools) {

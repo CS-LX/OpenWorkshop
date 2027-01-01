@@ -126,15 +126,15 @@ public sealed class SubsystemWorkshopBlockBehavior : SubsystemBlockBehavior, IUp
         });
         if (StructureAssembly.Is(controls.Held,Part.Spanner) && m_platforms!=null &&
             (station.Kind.IsPlatformDrive() || station.Kind is Part.Truss or Part.Latch or Part.Platform)) {
-            var report=m_platforms.UseSpanner(station,out int count,out int mass);
+            var report=m_platforms.UseSpanner(station,out int count,out int mass,out int capacity);
             string text=Label("Platform"+report);
-            if (report==PlatformCommand.Ready) text=string.Format(text,count,mass,StructureAssembly.MaxMass);
+            if (report==PlatformCommand.Ready) text=string.Format(text,count,mass,capacity);
             player.ComponentGui.DisplaySmallMessage(text,Color.White,false,false);
             AudioManager.PlaySound(InteractionSound,1,0,0);
             return true;
         }
-        if (controls.Held==0 && station.Kind==Part.Helm && m_platforms!=null) {
-            var status=m_platforms.Launch(station,player.PlayerData.PlayerIndex,out _,player);
+        if (station.Kind==Part.Helm && m_platforms!=null && (controls.Held==0 || StructureAssembly.Is(controls.Held,Part.Spanner))) {
+            var status=m_platforms.Assemble(station,out _,player);
             player.ComponentGui.DisplaySmallMessage(Label("Platform"+status),Color.White,false,false);
             AudioManager.PlaySound(InteractionSound,1,0,0);
             return true;
